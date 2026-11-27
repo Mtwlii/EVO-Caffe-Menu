@@ -26,3 +26,15 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
     npm run dev
     npm run build
     npx tsx src/features/tables/types.test.ts
+
+## Hosting portability (Vercel now, Hostinger later)
+- Standard Next.js, `output: 'standalone'`. No Vercel-only features (no Edge Config, KV, Blob, Vercel cron, `@vercel/*` packages). Rule: do not add them.
+- Server code lives in route handlers/server actions and reads only `process.env`.
+- Move to a Node host:
+  1. `npm ci && npm run build`
+  2. Run `node .next/standalone/server.js` (set `PORT`, `HOSTNAME=0.0.0.0`); copy `public/` and `.next/static/` next to it as the Next.js standalone docs describe.
+  3. Set the env vars from `.env.example` in the host panel.
+  4. Point the domain, use HTTPS, then set the Telegram webhook to the new URL (only for the new bot).
+- Needs Node 20+ (tested on 22). Hostinger plan must include Node.js hosting (a VPS or its Node.js web apps plan, not basic static hosting).
+- Database stays on Supabase, so nothing moves there.
+- Scheduled jobs (backups) must use a plain script/cron, not Vercel cron.

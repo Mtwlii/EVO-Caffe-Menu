@@ -1,9 +1,5 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 
-const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-};
-
+// Standalone output = plain Node server (node .next/standalone/server.js). Works on any Node host (Hostinger Node.js, VPS, Docker). No Vercel-only APIs are used.
+const nextConfig: NextConfig = { output: 'standalone' };
 export default nextConfig;
