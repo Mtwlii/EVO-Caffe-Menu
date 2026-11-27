@@ -1,0 +1,36 @@
+'use client';
+import type { AppConfig } from '@/features/settings';
+import type { ReceiptData } from '../types';
+
+export function ReceiptPaper({ data, cfg }: { data: ReceiptData; cfg: AppConfig }) {
+  const logo = cfg.receipt.logo && /^data:image\/png;base64,/.test(String(cfg.receipt.logo_img || '')) ? String(cfg.receipt.logo_img) : null;
+  return (
+    <div className={'receipt-paper' + (cfg.receipt.width === 58 ? ' w58' : '')}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {logo && <img className="rc-logo" alt="" src={logo} />}
+      <div className="rc-brand">{cfg.brand.name}</div>
+      <div className="rc-sub">{cfg.receipt.subtitle}</div>
+      {cfg.receipt.extra && <div className="rc-sub">{cfg.receipt.extra}</div>}
+      <div className="rc-place">{data.place}</div>
+      {data.customerName?.trim() && <div className="rc-place">{'الاسم: ' + data.customerName.trim()}</div>}
+      {(data.meta || []).map((m, i) => <div className="rc-row" key={i}><span>{m[0]}</span><span>{m[1]}</span></div>)}
+      <div className="rc-sep" />
+      {data.lines.map((l, i) => <div className={'rc-row' + (l[2] === 'sub' ? ' rc-subline' : '')} key={i}><span>{l[0]}</span><span>{l[1]}</span></div>)}
+      <div className="rc-sep" />
+      {data.totals.map((l, i) => <div className={'rc-row' + (l[2] === 'total' ? ' rc-total' : '')} key={i}><span>{l[0]}</span><span>{l[1]}</span></div>)}
+      <div className="rc-sep" />
+      <div className="rc-thanks">{cfg.receipt.footer}</div>
+    </div>
+  );
+}
+
+export function ReceiptModal({ data, cfg, onClose }: { data: ReceiptData; cfg: AppConfig; onClose: () => void }) {
+  const print = () => { document.body.classList.add('print-receipt'); window.print(); document.body.classList.remove('print-receipt'); };
+  return (
+    <div className="bill-ov"><div className="bill-box receipt-box">
+      <ReceiptPaper data={data} cfg={cfg} />
+      <button className="btn" onClick={print}>اطبع الإيصال</button>
+      <button className="btn ghost" onClick={onClose}>تم</button>
+    </div></div>
+  );
+}

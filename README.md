@@ -14,12 +14,13 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 - [x] M1 customer menu: same look as live (live CSS reused, 170 items, 15 sections, featured strip, Arabic-normalized search, tabs, extras), cart + item sheet + 2-step order, `/api/order` route (Telegram + Supabase create_order), table number validated 1..15, WhatsApp fallback. Unit tests for search, order validation, tables
 
 - [x] M2 admin shell `/admin`: login (admin email or cashier username), role via `staff_role`, tabs like live, account (change password), staff (create/reset/pause/delete via live RPCs), settings (identity, currency, receipt, room types, shifts, tz, day start, expense cap, audited cashier permissions). Other tabs show a placeholder with their milestone
+- [x] M3a rooms/sessions: hourly + VIP rates editor, start/stop sessions, controllers switch, pause/resume, deposit, carry-over, VIP, discount/service, drinks via searchable scrollable picker (DrinkPicker), void with reason, bill + receipt (prints customer name when set), shifts open/close with report and audit log. Unit tests for billing and shift report
 
 ## Roadmap
 - [ ] M1 leftovers: live menu overrides from Supabase `menu_items` (prices, out-of-stock), order tracking page `/order`, test with the real test bot
-- [ ] Shared staff add-order picker: scrollable drink list + search box, used under each room, on tables and in quick sale
+- [ ] Picker reuse in tables and quick sale (M3b)
 - [ ] M2 leftovers: theme colors + receipt logo + text overrides in settings
-- [ ] M3 rooms/sessions, quick sale, receipts (customer name printed when present)
+- [ ] M3b quick sale + 15 tables with optional customer name (migration 018) + orders tab
 - [ ] M4 shifts, orders board, inventory
 - [ ] M5 attendance/expenses, reports
 - [ ] M6 offline queue, backups, polish
@@ -43,3 +44,29 @@ Copy `.env.example` to `.env.local` and add TELEGRAM_* for the TEST bot.
 - Needs Node 20+ (tested on 22). Hostinger plan must include Node.js hosting (a VPS or its Node.js web apps plan, not basic static hosting).
 - Database stays on Supabase, so nothing moves there.
 - Scheduled jobs (backups) must use a plain script/cron, not Vercel cron.
+
+## How each feature works (debug map)
+| Feature | Where | Data (Supabase) | Notes |
+|---|---|---|---|
+| Customer menu | features/menu, app/(site) | static menu.json (live overrides in M4) | search is Arabic-normalized |
+| Orders | features/cart-orders, telegram-orders, app/api/order | RPC create_order, attach_order_to_room | needs TELEGRAM_* env |
+| Admin shell/auth | features/admin-shell, auth | /auth/v1/token, RPC staff_role | role = admin or cashier |
+| Settings | features/settings | app_settings key=config, settings_audit | cfg feeds room types, tiers, permissions |
+| Staff | features/staff | RPC staff_* | cashier email is name@staff.evo.invalid |
+| Rooms/sessions | features/rooms-sessions (lib/billing.ts is pure math) | rooms, room_rates, room_sessions, segments, session_items, RPCs start/close/pause/resume/switch/deposit/carry/vip/add_item/void | bill = time by segment rate + items - discount + service |
+| Shifts | features/shifts (lib/report.ts) | shifts, RPC open_shift/close_shift/shift_stock_json | one open shift at a time |
+| Receipts | features/receipts | none (render only) | prints optional customer name |
+
+## Data flow
+Browser -> `src/shared/lib/supabase.ts` (fetch REST + RPC, one swap point) -> Supabase Postgres (RLS). Only `/api/order` runs server side (holds the Telegram token).
+
+## Environment variables
+See `.env.example` and docs/MIGRATION.md section 4. NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (public), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (server only).
+
+## Common failures
+- Login says "Invalid login credentials": wrong password, or the user is missing in the TEST project.
+- Admin shows "not configured": env vars missing, restart after editing .env.local.
+- Empty rooms: migrations 001-017 not applied, or no rows in `rooms`.
+- Order not reaching Telegram: TELEGRAM_* unset or bot not in the group; check the `/api/order` response body.
+- A button does nothing and the toast shows an RPC name: the RPC is missing or RLS blocks the role; check Supabase logs.
+- Tests: `npx tsx <file>.test.ts` (billing, shift report, choices, tables, normalize, orderPayload, settings).

@@ -1,0 +1,127 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { DrinkPicker } from '@/features/menu';
+import { ReceiptModal, BillModal, stamp, type ReceiptData } from '@/features/receipts';
+import { useAdmin } from '@/features/admin-shell/context';
+import { digits, fmtDur, rkey, sessionTotals, type AdjKind, type Rates, type Segment, type SessionItem } from '../lib/billing';
+import * as svc from '../services/rooms';
+import type { CloseReport, Room, RoomSession } from '../services/rooms';
+
+function Adj({ label, kind, val, setKind, setVal }: { label: string; kind: AdjKind; val: string; setKind: (k: AdjKind) => void; setVal: (v: string) => void }) {
+  return (<>
+    <select className="mini-s" value={kind} onChange={(e) => setKind(e.target.value as AdjKind)}><option value="">{'بدون ' + label}</option><option value="amount">{label + ' جنيه'}</option><option value="percent">{label + ' %'}</option></select>
+    <input className="mini-in" inputMode="numeric" placeholder="0" aria-label={label} value={val} onChange={(e) => setVal(e.target.value)} />
+  </>);
+}
+
+export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room; ses?: RoomSession; segs: Segment[]; items: SessionItem[]; rates: Rates; reload: () => void }) {
+  const { can, typeIds, typeLabel, tierLabel, toast, cfg } = useAdmin();
+  const type = room.room_type || typeIds[0];
+  const sSegs = useMemo(() => (ses ? segs.filter((g) => g.session_id === ses.id) : []), [segs, ses]);
+  const sItems = useMemo(() => (ses ? items.filter((x) => x.session_id === ses.id) : []), [items, ses]);
+  const openSeg = sSegs.find((g) => !g.ended_at);
+  const curSeg = sSegs.length ? sSegs[sSegs.length - 1] : null;
+  const isVip = ses ? !!(curSeg && curSeg.vip) : !!room.vip;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!ses) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [ses]);
+  const [dk, setDk] = useState<AdjKind>(''); const [dv, setDv] = useState(''); const [sk, setSk] = useState<AdjKind>(''); const [sv, setSv] = useState('');
+  const [ctl, setCtl] = useState(2); const [dep, setDep] = useState(ses?.deposit_amount ? String(ses.deposit_amount) : '');
+  const [edit, setEdit] = useState({ name: room.name, code: room.code || '', type });
+  const [busy, setBusy] = useState(false);
+  const [voidFor, setVoidFor] = useState<number | null>(null); const [why, setWhy] = useState('');
+  const [bill, setBill] = useState<{ rep: CloseReport; receipt: ReceiptData } | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const run = async (f: () => Promise<unknown>, ok: string, fail: string) => { setBusy(true); try { await f(); if (ok) toast(ok); reload(); } catch (e: any) { toast(fail + ': ' + (e.offline ? 'محتاج نت' : e.message), true); } setBusy(false); };
+  const gate = (p: string) => ({ disabled: busy || !can(p), title: can(p) ? undefined : 'الأدمن قفل الصلاحية دي' });
+
+  const totals = ses ? sessionTotals(sSegs, sItems, ses.room_type || type, rates, { kind: dk, val: digits(dv)[0] || 0 }, { kind: sk, val: digits(sv)[0] || 0 }, now) : null;
+  const ms = sSegs.reduce((a, g) => a + (g.ended_at ? new Date(g.ended_at).getTime() : now) - new Date(g.started_at).getTime(), 0);
+  const deposit = ses?.deposit_amount || 0;
+
+  const closeNow = async () => {
+    if (!ses) return;
+    setBusy(true);
+    const rcItems = sItems.filter((x) => !x.voided_at); const rcSegs = sSegs.slice(); const startedAt = new Date(ses.started_at);
+    try {
+      const rep = await svc.closeSession({ p_session_id: ses.id, p_discount_kind: dk || null, p_discount_value: digits(dv)[0] || 0, p_service_kind: sk || null, p_service_value: digits(sv)[0] || 0 });
+      const endAt = Date.now();
+      const lines: ReceiptData['lines'] = [['الوقت (' + rep.minutes + ' دقيقة)', rep.time_amount + ' جنيه']];
+      if (rcSegs.length > 1) rcSegs.forEach((g) => { const m = Math.round(((g.ended_at ? new Date(g.ended_at).getTime() : endAt) - new Date(g.started_at).getTime()) / 60000); if (m > 0) lines.push(['   ' + tierLabel(g.controllers) + (g.vip ? ' · VIP' : '') + ' · ' + m + ' د', '', 'sub']); });
+      rcItems.forEach((x) => lines.push([x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']));
+      const tt: ReceiptData['totals'] = rep.discount_amount || rep.service_amount ? [['المجموع', rep.time_amount + rep.items_amount + ' جنيه']] : [];
+      if (rep.discount_amount) tt.push(['الخصم', '− ' + rep.discount_amount + ' جنيه']);
+      if (rep.service_amount) tt.push(['الخدمة', '+ ' + rep.service_amount + ' جنيه']);
+      tt.push(['الإجمالي', rep.total + ' جنيه', 'total']);
+      if (rep.deposit) { tt.push(['مدفوع مقدم', '− ' + rep.deposit + ' جنيه']); tt.push(rep.remaining < 0 ? ['مستحق للعميل (استرداد)', Math.abs(rep.remaining) + ' جنيه', 'total'] : ['الباقي', rep.remaining + ' جنيه', 'total']); }
+      setBill({ rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [['من', stamp(startedAt)], ['إلى', stamp(new Date(endAt))], ...(rcSegs.some((g) => g.vip) ? [['النوع', 'VIP'] as [string, string]] : [])], lines, totals: tt } });
+      reload();
+    } catch (e: any) { toast('فشل الإنهاء: ' + e.message, true); }
+    setBusy(false);
+  };
+
+  const billLines = (rep: CloseReport) => [
+    ['الوقت (' + rep.minutes + ' دقيقة)', rep.time_amount + ' جنيه'], ['المشروبات والأصناف', rep.items_amount + ' جنيه'],
+    ...(rep.discount_amount ? [['الخصم', '− ' + rep.discount_amount + ' جنيه']] : []), ...(rep.service_amount ? [['الخدمة', '+ ' + rep.service_amount + ' جنيه']] : []),
+    ['الإجمالي', rep.total + ' جنيه', 'total'],
+    ...(rep.deposit ? [['مدفوع مقدم', '− ' + rep.deposit + ' جنيه'], rep.remaining < 0 ? ['مستحق للعميل (استرداد)', Math.abs(rep.remaining) + ' جنيه', 'total'] : ['الباقي المطلوب', rep.remaining + ' جنيه', 'total']] : []),
+  ] as [string, string, ('total' | 'sub')?][];
+
+  return (
+    <div className={'room' + (isVip ? ' is-vip' : '')}>
+      <div className="r-top">
+        <span className="r-name">{room.name + ' (' + typeLabel(type) + ')' + (isVip ? ' ⭐ VIP' : '')}</span>
+        <span className={'r-state ' + (ses ? (ses.paused_at ? 'paused' : 'busy') : 'free')}>{ses ? (ses.paused_at ? 'متوقفة' : 'مشغولة') : 'فاضية'}</span>
+      </div>
+      <label className="chk r-vipchk" title={!can('vip') ? 'الأدمن قفل الصلاحية دي' : ses?.paused_at ? 'كمّل الجلسة الأول' : undefined}>
+        <input type="checkbox" checked={isVip} disabled={busy || !can('vip') || !!ses?.paused_at} aria-label={'VIP ' + room.name}
+          onChange={(e) => { const want = e.target.checked; run(() => (ses ? svc.setSessionVip(ses.id, want) : svc.setRoomVip(room.id, want)), (want ? 'VIP شغّال' : 'VIP اتقفل') + (ses ? ' · الإجمالي اتحدّث' : ''), 'فشل تغيير VIP'); }} />VIP
+      </label>
+      <div className="r-set adm-only">
+        <input className="mini-in wide" aria-label="اسم الغرفة" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+        <input className="mini-in" placeholder="الكود" aria-label="كود الغرفة اللي الزبون يكتبه" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value })} />
+        <select className="mini-s" value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value })}>{typeIds.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select>
+        <button className="btn small ghost" disabled={busy} onClick={() => run(() => svc.patchRoom(room.id, { name: edit.name.trim().slice(0, 40) || room.name, code: edit.code.trim().slice(0, 10) || null, room_type: edit.type }), 'الغرفة اتحفظت', 'فشل حفظ الغرفة')}>حفظ</button>
+      </div>
+      <div className="muted small-note">{'السعر دلوقتي' + (isVip ? ' (VIP)' : '') + ': ' + tierLabel(2) + ' ' + (rates[rkey(type, 2, isVip)] || 0) + ' / ' + tierLabel(4) + ' ' + (rates[rkey(type, 4, isVip)] || 0) + ' جنيه في الساعة · كود الطلب: ' + (room.code || '—')}</div>
+
+      {ses && totals ? (<>
+        <div className="r-timer">{fmtDur(ms) + (openSeg ? ' · ' + tierLabel(openSeg.controllers) + (openSeg.vip ? ' · VIP' : '') : ' · ⏸ متوقفة' + (isVip ? ' · VIP' : ''))}</div>
+        <div className="r-bill">{'الوقت: ' + Math.round(totals.timeCost) + ' + الأصناف: ' + totals.itemsCost + (totals.discount ? ' − خصم ' + totals.discount : '') + (totals.service ? ' + خدمة ' + totals.service : '') + ' = ' + totals.total + ' جنيه' + (deposit ? ' · مدفوع مقدم ' + deposit + ' · الباقي ' + Math.max(totals.total - deposit, 0) : '')}</div>
+        <button className="btn small ghost" {...gate('tier')} disabled={busy || !can('tier') || !openSeg} onClick={() => { const to = openSeg && openSeg.controllers === 2 ? 4 : 2; run(() => svc.switchControllers(ses.id, to), 'اتحولت لـ ' + tierLabel(to), 'فشل التحويل'); }}>{'حوّل لـ ' + tierLabel(openSeg && openSeg.controllers === 2 ? 4 : 2)}</button>
+        <button className="btn small ghost" {...gate('pause')} onClick={() => run(() => svc.pauseResume(ses.id, !!ses.paused_at), ses.paused_at ? 'الجلسة كملت' : 'الجلسة متوقفة، الوقت مش بيتحسب', 'فشل')}>{ses.paused_at ? 'كمّل الجلسة ▶' : 'إيقاف مؤقت ⏸'}</button>
+        <div className="r-add">
+          <span className="muted">مقدم:</span>
+          <input className="mini-in" inputMode="numeric" placeholder="مقدم" aria-label="الدفع المقدم" value={dep} onChange={(e) => setDep(e.target.value)} />
+          <button className="btn small ghost" {...gate('deposit')} onClick={() => { const v = digits(dep)[0] || 0; run(() => svc.setDeposit(ses.id, v), 'المقدم اتحفظ: ' + v + ' جنيه', 'فشل حفظ المقدم'); }}>سجّل المقدم</button>
+        </div>
+        <button className="btn small ghost" disabled={busy || !can('carry_over') || !!ses.carried_over} title={can('carry_over') ? undefined : 'الأدمن قفل الصلاحية دي'} onClick={() => run(() => svc.carryOver(ses.id), 'الجلسة هتتنقل عند قفل الوردية', 'فشل النقل')}>{ses.carried_over ? 'هينتقل للوردية الجاية ✓' : 'نقل للوردية الجاية'}</button>
+
+        <div className="r-items">
+          {sItems.map((x) => (
+            <div className={'r-item' + (x.voided_at ? ' voided' : '')} key={x.id}>
+              <span>{x.qty + ' × ' + x.name + ' = ' + x.qty * x.price + ' جنيه' + (x.source === 'order' ? ' (من المنيو)' : '') + (x.voided_at ? ' · ملغي: ' + (x.void_reason || '') + (x.voided_by ? ' (بواسطة ' + String(x.voided_by).split('@')[0] + ')' : '') : '')}</span>
+              {!x.voided_at && voidFor !== x.id && <button className="btn small ghost danger" {...gate('void')} onClick={() => { setVoidFor(x.id); setWhy(''); }}>إلغاء</button>}
+              {voidFor === x.id && (<>
+                <input className="mini-in wide" placeholder="سبب الإلغاء (مطلوب)" maxLength={120} aria-label="سبب الإلغاء" value={why} onChange={(e) => setWhy(e.target.value)} />
+                <button className="btn small ghost danger" disabled={busy} onClick={() => { const r = why.trim(); if (r.length < 2) return toast('اكتب سبب الإلغاء', true); run(() => svc.voidItem(x.id, r), 'اتلغى: ' + x.name, 'فشل الإلغاء').then(() => setVoidFor(null)); }}>تأكيد الإلغاء</button>
+              </>)}
+            </div>))}
+          {!sItems.length && <div className="muted">مفيش أصناف على الجلسة لحد دلوقتي</div>}
+        </div>
+        <DrinkPicker resetKey={ses.id + ':' + sItems.length} disabled={busy || !can('add_items')} onPick={(c, q) => run(() => svc.addItem(ses.id, c.name, c.price, q), 'اتضاف: ' + c.name, 'فشل الإضافة')} />
+
+        <div className="r-adj"><Adj label="خصم" kind={dk} val={dv} setKind={setDk} setVal={setDv} /><Adj label="خدمة" kind={sk} val={sv} setKind={setSk} setVal={setSv} /></div>
+        <button className="btn" {...gate('close')} onClick={closeNow}>إنهاء وتحصيل</button>
+      </>) : (<>
+        <div className="r-start">
+          <select className="mini-s r-ctl" aria-label="فردي / زوجي" value={ctl} onChange={(e) => setCtl(Number(e.target.value))}>{[2, 4].map((c) => <option key={c} value={c}>{tierLabel(c)}</option>)}</select>
+          <button className="btn" {...gate('start')} onClick={() => run(() => svc.startSession(room.id, ctl), 'بدأت الجلسة: ' + room.name, 'فشل البدء')}>▶ بدء جلسة</button>
+        </div>
+        <button className="btn small ghost danger adm-only" disabled={busy} onClick={() => confirm('حذف ' + room.name + '؟') && run(() => svc.patchRoom(room.id, { active: false }), 'اتحذفت', 'فشل الحذف')}>حذف الغرفة</button>
+      </>)}
+
+      {bill && !receipt && <BillModal title={'حساب ' + room.name} lines={billLines(bill.rep)} onClose={() => setBill(null)} extra={<button className="btn ghost" onClick={() => setReceipt(bill.receipt)}>اطبع الإيصال</button>} />}
+      {receipt && <ReceiptModal data={receipt} cfg={cfg} onClose={() => { setReceipt(null); setBill(null); }} />}
+    </div>
+  );
+}

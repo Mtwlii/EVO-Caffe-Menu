@@ -196,3 +196,15 @@ textarea{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:var(
 .chip input{width:18px;height:18px}
 .chip:has(input:checked){border-color:var(--primary,#22d3ee);background:rgba(34,211,238,.12)}
 .adv{margin:8px 0}.adv summary{cursor:pointer;color:var(--muted,#8a96b4);padding:8px 0}
+
+/* staff drink picker (new in the Next copy): searchable, scrollable list */
+.picker{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.picker-q{width:100%}
+.picker-list{max-height:200px;overflow-y:auto;border:1px solid var(--a-line);border-radius:var(--a-r-s);background:var(--a-bg2);-webkit-overflow-scrolling:touch}
+.picker-item{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:start;padding:9px 12px;font-family:inherit;font-size:14px;font-weight:700;color:var(--a-text);background:transparent;border:0;border-bottom:1px solid var(--a-line);cursor:pointer}
+.picker-item:last-child{border-bottom:0}
+.picker-item:hover{background:var(--a-raise)}
+.picker-item.on{background:var(--a-cyan);color:#04141a}
+.picker-item.on .muted{color:#04141a}
+.picker-empty{padding:12px;text-align:center}
+.picker-sel{flex:1 1 auto;font-size:13px;color:var(--a-soft)}
