@@ -13,7 +13,8 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 - [x] Fixed 15 tables with optional customer name (types + test)
 
 ## Roadmap
-- [ ] M1 customer menu (drinks grouped under room/section names, search per list, original look), cart, order to test Telegram bot
+- [ ] M1 customer menu (original look kept, no changes), cart, order to test Telegram bot
+- [ ] Shared staff add-order picker: scrollable drink list + search box, used under each room, on tables and in quick sale
 - [ ] M2 admin login, settings, staff
 - [ ] M3 rooms/sessions, quick sale, receipts (customer name printed when present)
 - [ ] M4 shifts, orders board, inventory
