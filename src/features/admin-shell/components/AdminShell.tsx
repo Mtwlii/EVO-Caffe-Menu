@@ -1,0 +1,53 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { AccountTab, LoginForm, fetchRole, hasSession, signOut, type Role } from '@/features/auth';
+import { SettingsTab } from '@/features/settings';
+import { StaffTab } from '@/features/staff';
+import { isConfigured } from '@/shared/lib/supabase';
+import { useToast } from '@/shared/ui/useToast';
+
+type TabId = 'menu' | 'rooms' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'staff' | 'settings' | 'account';
+const TABS: { id: TabId; label: string; admin?: boolean; soon?: string }[] = [
+  { id: 'menu', label: 'المنيو', admin: true, soon: 'M4' }, { id: 'rooms', label: 'غرف البلايستيشن', soon: 'M3' }, { id: 'orders', label: 'الطلبات', soon: 'M4' },
+  { id: 'sale', label: 'بيع سريع', soon: 'M3' }, { id: 'ops', label: 'الحضور والمالية', soon: 'M5' }, { id: 'stock', label: 'المخزون', soon: 'M4' },
+  { id: 'dash', label: 'التقارير', admin: true, soon: 'M5' }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
+];
+
+export function AdminShell() {
+  const { toast, toastNode } = useToast();
+  const [view, setView] = useState<'boot' | 'login' | 'app'>('boot');
+  const [role, setRole] = useState<Role | null>(null);
+  const [tab, setTab] = useState<TabId>('staff');
+
+  const boot = useCallback(async () => {
+    if (!hasSession()) return setView('login');
+    try {
+      const r = await fetchRole(); setRole(r); setTab(r === 'admin' ? 'staff' : 'rooms'); setView('app');
+    } catch (e: any) { if (e?.offline) toast('مفيش اتصال', true); else signOut(); setView('login'); }
+  }, [toast]);
+  useEffect(() => { boot(); }, [boot]);
+  useEffect(() => { document.body.classList.toggle('role-staff', role === 'staff'); document.body.classList.toggle('role-admin', role === 'admin'); }, [role]);
+
+  const out = () => { signOut(); setRole(null); setView('login'); };
+  const tabs = TABS.filter((t) => role === 'admin' || !t.admin);
+  const cur = TABS.find((t) => t.id === tab)!;
+  return (
+    <>
+      <header className="adm-head"><div className="adm-brand"><h1>EVO <small>ADMIN (نسخة تجريبية)</small></h1></div>{view === 'app' && <button className="btn ghost" onClick={out}>خروج</button>}</header>
+      <main>
+        {!isConfigured() && <section className="card"><h2>الإعداد ناقص</h2><p>NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY مش متظبطين (شوف .env.example).</p></section>}
+        {isConfigured() && view === 'login' && <LoginForm onDone={boot} />}
+        {isConfigured() && view === 'app' && (
+          <section>
+            <div className="tabs">{tabs.map((t) => <button key={t.id} className={t.id === tab ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
+            {tab === 'staff' && <StaffTab toast={toast} />}
+            {tab === 'settings' && <SettingsTab toast={toast} />}
+            {tab === 'account' && <AccountTab toast={toast} />}
+            {cur.soon && <div className="room"><div className="r-title">{cur.label}</div><p className="muted">القسم ده لسه بيتبني في المرحلة {cur.soon} من الخطة.</p></div>}
+          </section>
+        )}
+      </main>
+      {toastNode}
+    </>
+  );
+}

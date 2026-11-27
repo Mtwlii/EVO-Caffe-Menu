@@ -1,0 +1,4 @@
+export const PERMS: [string, string][] = [['start', 'بدء جلسة'], ['pause', 'إيقاف مؤقت / استكمال'], ['tier', 'تحويل فردي/زوجي'], ['vip', 'تفعيل/إلغاء VIP'], ['void', 'إلغاء صنف (بسبب)'],
+  ['add_items', 'إضافة أصناف للجلسة'], ['deposit', 'تسجيل مقدم'], ['carry_over', 'نقل للوردية الجاية'], ['close', 'إنهاء وتحصيل الجلسة'], ['shift', 'فتح/قفل الوردية'], ['attendance', 'تسجيل حضور/انصراف'], ['expense', 'تسجيل مصروف'], ['advance', 'تسجيل سلفة (افتراضي: مقفول)'], ['stock_move', 'وارد/صادر/هالك مخزون'], ['stock_count', 'جرد المخزون'], ['sale', 'بيع تيك أواي/ترابيزة']];
+/** Same rule as live: everything is allowed unless switched off, except 'advance' which is off unless switched on. */
+export const permOn = (perms: Record<string, boolean> | undefined, p: string) => p === 'advance' ? (perms || {})[p] === true : (perms || {})[p] !== false;

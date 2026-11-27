@@ -13,10 +13,12 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 - [x] Fixed 15 tables with optional customer name (types + test)
 - [x] M1 customer menu: same look as live (live CSS reused, 170 items, 15 sections, featured strip, Arabic-normalized search, tabs, extras), cart + item sheet + 2-step order, `/api/order` route (Telegram + Supabase create_order), table number validated 1..15, WhatsApp fallback. Unit tests for search, order validation, tables
 
+- [x] M2 admin shell `/admin`: login (admin email or cashier username), role via `staff_role`, tabs like live, account (change password), staff (create/reset/pause/delete via live RPCs), settings (identity, currency, receipt, room types, shifts, tz, day start, expense cap, audited cashier permissions). Other tabs show a placeholder with their milestone
+
 ## Roadmap
 - [ ] M1 leftovers: live menu overrides from Supabase `menu_items` (prices, out-of-stock), order tracking page `/order`, test with the real test bot
 - [ ] Shared staff add-order picker: scrollable drink list + search box, used under each room, on tables and in quick sale
-- [ ] M2 admin login, settings, staff
+- [ ] M2 leftovers: theme colors + receipt logo + text overrides in settings
 - [ ] M3 rooms/sessions, quick sale, receipts (customer name printed when present)
 - [ ] M4 shifts, orders board, inventory
 - [ ] M5 attendance/expenses, reports
