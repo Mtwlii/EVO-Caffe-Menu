@@ -4,7 +4,8 @@ import { useAdmin } from '@/features/admin-shell/context';
 import { who } from '@/features/attendance-expenses';
 import { downloadCsv } from '@/shared/lib/csv';
 import { barPct, monthStart, totals, ymd, type Dashboard } from '../lib/dash';
-import { exportAll, loadDashboard } from '../services/dashboard';
+import { downloadFullBackup } from '@/features/backups';
+import { loadDashboard } from '../services/dashboard';
 
 const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) => (
   <div className="dash-t"><div className="dash-r dash-h">{head.map((h) => <span key={h}>{h}</span>)}</div>{rows.map((r, i) => <div className="dash-r" key={i}>{r.map((c, j) => <span key={j}>{String(c)}</span>)}</div>)}</div>
@@ -19,7 +20,7 @@ export function ReportsTab() {
   useEffect(() => { run(d1, d2); /* first load only */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const t = d ? totals(d.days || []) : null; const mx = d ? Math.max(...(d.days || []).map((x) => Number(x.revenue)), 1) : 1; const hm = d ? Math.max(...(d.hours || []).map((x) => Number(x.revenue)), 1) : 1;
-  const backup = () => exportAll().then((j) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j)], { type: 'application/json' })); a.download = 'backup-' + ymd(new Date()) + '.json'; a.click(); toast('اتحملت النسخة'); }).catch((e) => toast('فشل: ' + e.message, true));
+  const backup = () => downloadFullBackup().then(() => toast('اتحملت النسخة')).catch((e) => toast('فشل: ' + e.message, true));
   return (
     <div className="room ops-sec"><div className="r-title">التقارير: المبيعات والأرباح</div>
       <div className="row"><div className="cur">من</div><input className="mini-in" type="date" value={d1} onChange={(e) => setD1(e.target.value)} /><div className="cur">إلى</div><input className="mini-in" type="date" value={d2} onChange={(e) => setD2(e.target.value)} />

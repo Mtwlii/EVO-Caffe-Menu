@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
+import { isQueued } from '@/features/offline-queue';
 import { getSession } from '@/shared/lib/supabase';
 import { downloadCsv } from '@/shared/lib/csv';
 import { toAscii } from '@/features/menu-editor/lib/prices';
@@ -56,7 +57,7 @@ function Expenses({ admin }: { admin: boolean }) {
   useEffect(() => { load(); }, [load]);
   if (shift === undefined) return <div className="muted">بيحمّل...</div>;
   if (!shift) return <div className="muted">مفيش وردية مفتوحة. افتح وردية من صفحة الغرف الأول.</div>;
-  const add = async () => { const v = amt(am); if (!(v > 0) || rs.trim().length < 2) return toast('المبلغ والسبب مطلوبين', true); try { await S.logExpense(v, rs.trim()); toast('اتسجل المصروف'); setAm(''); setRs(''); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
+  const add = async () => { const v = amt(am); if (!(v > 0) || rs.trim().length < 2) return toast('المبلغ والسبب مطلوبين', true); try { const res = await S.logExpense(v, rs.trim()); if (isQueued(res)) toast('أوفلاين: المصروف اتحفظ وهيتسجّل لما النت يرجع', true); else toast('اتسجل المصروف'); setAm(''); setRs(''); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
   const vd = async (x: S.Expense) => { const r = window.prompt('سبب إلغاء المصروف؟'); if (!r || r.trim().length < 2) return; try { await S.voidExpense(x.id, r.trim()); toast('اتلغى'); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
   return (
     <div>

@@ -6,7 +6,7 @@ import { MENU } from '../data';
 import { LOGO, STEAM } from '../data/logo';
 import { SPRITE } from '../data/sprite';
 import { matches } from '../lib/normalize';
-import { cachedMenu, fetchLiveMenu } from '../services/liveMenu';
+import { cachedMenu, fetchLiveMenu, syncTheme } from '../services/liveMenu';
 import type { MenuItem } from '../types';
 
 function ItemRow({ item, api, open, cat }: { item: MenuItem; api: ReturnType<typeof useCart>; open: (i: MenuItem) => void; cat?: string }) {
@@ -40,7 +40,7 @@ function ItemRow({ item, api, open, cat }: { item: MenuItem; api: ReturnType<typ
 export function MenuPage() {
   const api = useCart();
   const [menu, setMenu] = useState(MENU);
-  useEffect(() => { const c = cachedMenu(); if (c) setMenu(c); fetchLiveMenu().then((m) => m && setMenu(m)); }, []);
+  useEffect(() => { const c = cachedMenu(); if (c) setMenu(c); fetchLiveMenu().then((m) => m && setMenu(m)); syncTheme(); }, []);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const [view, setView] = useState<SheetView>({ v: 'none' });

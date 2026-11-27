@@ -1,12 +1,22 @@
 import { api, rpc } from '@/shared/lib/supabase';
 import type { Shift } from '@/features/shifts';
+import { callOrQueue } from '@/features/offline-queue';
 import { rkey, type Rates, type Segment, type SessionItem } from '../lib/billing';
 
 export interface Room { id: number; name: string; code?: string | null; room_type?: string; vip?: boolean; sort?: number; active?: boolean }
 export interface RoomSession { id: string; room_id: number; room_type?: string; started_at: string; paused_at?: string | null; ended_at?: string | null; deposit_amount?: number; carried_over?: boolean }
-export interface RoomsData { rooms: Room[]; open: RoomSession[]; rates: Rates; shift: Shift | null; past: Shift[]; segs: Segment[]; items: SessionItem[] }
+export interface RoomsData { rooms: Room[]; open: RoomSession[]; rates: Rates; shift: Shift | null; past: Shift[]; segs: Segment[]; items: SessionItem[]; /** set when shown from the saved copy because there is no network */ cachedAt?: number }
+const CACHE = 'evo-rooms-cache';
 
+/** Live data; with no network it falls back to the last saved copy so the timers and bills keep running (offline resilience). */
 export async function loadRooms(): Promise<RoomsData> {
+  try { const d = await loadRoomsLive(); try { localStorage.setItem(CACHE, JSON.stringify({ t: Date.now(), d })); } catch {} return d; }
+  catch (e: any) {
+    if (e && e.offline) { try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c?.d) return { ...c.d, cachedAt: c.t }; } catch {} }
+    throw e;
+  }
+}
+async function loadRoomsLive(): Promise<RoomsData> {
   const [rooms, open, rateRows, shiftRows, past] = await Promise.all([
     api<Room[]>('/rest/v1/rooms?active=eq.true&order=sort'),
     api<RoomSession[]>('/rest/v1/room_sessions?ended_at=is.null&select=*'),
@@ -30,11 +40,11 @@ export const setDeposit = (sessionId: string, amount: number) => rpc('set_sessio
 export const carryOver = (sessionId: string) => rpc('carry_over_session', { p_session_id: sessionId });
 export const setSessionVip = (sessionId: string, vip: boolean) => rpc('set_session_vip', { p_session_id: sessionId, p_vip: vip });
 export const setRoomVip = (roomId: number, vip: boolean) => rpc('set_room_vip', { p_room_id: roomId, p_vip: vip });
-export const addItem = (sessionId: string, name: string, price: number, qty: number) => rpc('add_session_item', { p_op: uid(), p_session: sessionId, p_name: name, p_price: price, p_qty: Math.min(Math.max(qty, 1), 100) });
-export const voidItem = (itemId: number, reason: string) => rpc('void_item', { p_op: uid(), p_item_id: itemId, p_target_op: null, p_reason: reason });
+export const addItem = (sessionId: string, name: string, price: number, qty: number) => callOrQueue('add_session_item', { p_op: uid(), p_session: sessionId, p_name: name, p_price: price, p_qty: Math.min(Math.max(qty, 1), 100) }, 'إضافة ' + name);
+export const voidItem = (itemId: number, reason: string) => callOrQueue('void_item', { p_op: uid(), p_item_id: itemId, p_target_op: null, p_reason: reason }, 'إلغاء صنف');
 export interface CloseReport { minutes: number; time_amount: number; items_amount: number; discount_amount: number; service_amount: number; total: number; deposit: number; remaining: number }
 export const closeSession = (body: { p_session_id: string; p_discount_kind: string | null; p_discount_value: number; p_service_kind: string | null; p_service_value: number }) =>
-  rpc<CloseReport>('close_room_session', { ...body, p_ended_at: new Date().toISOString() });
+  callOrQueue<CloseReport>('close_room_session', { ...body, p_ended_at: new Date().toISOString() }, 'إنهاء حساب غرفة');
 export const saveRates = (rows: { room_type: string; controllers: number; vip: boolean; hourly_price: number }[]) =>
   api('/rest/v1/room_rates', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
 export const patchRoom = (id: number, body: Record<string, unknown>) => api('/rest/v1/rooms?id=eq.' + id, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify(body) });

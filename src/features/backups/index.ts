@@ -1,1 +1,1 @@
-export {};
+export { downloadFullBackup } from './services/backup';

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { AccountTab, LoginForm, fetchRole, hasSession, signOut, type Role } from '@/features/auth';
-import { SettingsTab, loadConfig, permOn, mergeConfig, type AppConfig } from '@/features/settings';
+import { SettingsTab, applyTheme, loadConfig, permOn, mergeConfig, type AppConfig } from '@/features/settings';
 import { RoomsTab } from '@/features/rooms-sessions';
 import { AdminContext, type AdminCtx } from '../context';
 import { QuickSaleTab } from '@/features/quick-sale';
@@ -10,6 +10,7 @@ import { MenuEditorTab } from '@/features/menu-editor';
 import { InventoryTab } from '@/features/inventory';
 import { OpsTab } from '@/features/attendance-expenses';
 import { ReportsTab } from '@/features/reports';
+import { OfflineBanner } from '@/features/offline-queue';
 import { StaffTab } from '@/features/staff';
 import { isConfigured } from '@/shared/lib/supabase';
 import { useToast } from '@/shared/ui/useToast';
@@ -26,6 +27,7 @@ export function AdminShell() {
   const [view, setView] = useState<'boot' | 'login' | 'app'>('boot');
   const [role, setRole] = useState<Role | null>(null);
   const [tab, setTab] = useState<TabId>('staff');
+  const [rev, setRev] = useState(0);
   const [cfg, setCfg] = useState<AppConfig>(mergeConfig(null));
 
   const boot = useCallback(async () => {
@@ -35,6 +37,7 @@ export function AdminShell() {
     } catch (e: any) { if (e?.offline) toast('مفيش اتصال', true); else signOut(); setView('login'); }
   }, [toast]);
   useEffect(() => { boot(); }, [boot]);
+  useEffect(() => { applyTheme(cfg.theme as any, 'admin'); document.title = cfg.brand.name + ' Admin'; }, [cfg]);
   useEffect(() => { document.body.classList.toggle('role-staff', role === 'staff'); document.body.classList.toggle('role-admin', role === 'admin'); }, [role]);
 
   const ctx: AdminCtx | null = role ? {
@@ -52,7 +55,8 @@ export function AdminShell() {
         {isConfigured() && view === 'login' && <LoginForm onDone={boot} />}
         {isConfigured() && view === 'app' && ctx && (
           <AdminContext.Provider value={ctx}>
-          <section>
+          <OfflineBanner onFlushed={() => setRev((x) => x + 1)} />
+          <section key={rev}>
             <div className="tabs">{tabs.map((t) => <button key={t.id} className={t.id === tab ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
             {tab === 'menu' && <MenuEditorTab />}
             {tab === 'stock' && <InventoryTab />}

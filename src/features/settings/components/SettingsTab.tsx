@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { PRESETS, THEME_KEYS, applyTheme, isHex, type Theme } from '../lib/theme';
+import { readFileAsDataUrl, toBwLogo } from '../lib/bwLogo';
 import { PERMS, permOn } from '../lib/perms';
 import { mergeConfig, textToShifts, textToTypes, typesToText, type AppConfig } from '../lib/config';
 import { loadConfig, permHistory, saveCashierPerms, saveConfig } from '../services/settings';
@@ -58,10 +60,22 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
         <label>اسم الخيار الأول (2 يد) <input className="mini-s" list="o-tier" value={cfg.tiers['2']} onChange={(e) => set({ tiers: { ...cfg.tiers, '2': e.target.value } })} /></label>
         <label>اسم الخيار التاني (4 يد) <input className="mini-s" list="o-tier" value={cfg.tiers['4']} onChange={(e) => set({ tiers: { ...cfg.tiers, '4': e.target.value } })} /></label>
       </div>
+      <div className="r-title">الألوان</div>
+      <div className="set-colors">
+        {THEME_KEYS.map((k) => { const th = (cfg.theme || {}) as Theme; const lab = { primary: 'اللون الأساسي', accent: 'لون التمييز', bg: 'الخلفية', surface: 'الكروت', text: 'النص' }[k]; return <label key={k}>{lab} <input type="color" value={isHex(th[k]) ? (th[k] as string) : PRESETS[0][k]} onChange={(e) => { const nt = { ...th, ...Object.fromEntries(THEME_KEYS.map((x) => [x, th[x] || PRESETS[0][x]])), [k]: e.target.value }; set({ theme: nt }); applyTheme(nt, 'admin'); }} /></label>; })}
+      </div>
+      <div className="presets">
+        <button type="button" className="preset" onClick={() => { set({ theme: {} }); applyTheme({}, 'admin'); toast('هترجع الألوان الأصلية (اضغط حفظ الإعدادات)'); }}>الألوان الأصلية</button>
+        {PRESETS.map((p) => <button type="button" key={p.n} className="preset" title={p.n} style={{ background: `linear-gradient(135deg,${p.bg} 0 50%,${p.primary} 50% 75%,${p.accent} 75%)` }} onClick={() => { const { n, ...th } = p; void n; set({ theme: th }); applyTheme(th, 'admin'); toast('اتختار: ' + p.n + ' (اضغط حفظ)'); }}><span>{p.n}</span></button>)}
+      </div>
       <div className="r-title">الإيصال</div>
       <label>عنوان فرعي <input className="mini-s" list="o-sub" value={cfg.receipt.subtitle} onChange={(e) => setRc({ subtitle: e.target.value })} /></label>
       <label>سطر إضافي (عنوان / تليفون، اختياري) <input maxLength={80} placeholder="سيبه فاضي لو مش محتاجه" value={cfg.receipt.extra} onChange={(e) => setRc({ extra: e.target.value })} /></label>
       <label>رسالة الختام <input className="mini-s" list="o-foot" value={cfg.receipt.footer} onChange={(e) => setRc({ footer: e.target.value })} /></label>
+      <label className="chk"><input type="checkbox" checked={!!cfg.receipt.logo} onChange={(e) => setRc({ logo: e.target.checked && !!cfg.receipt.logo_img })} /> لوجو على الإيصال وتقرير الوردية (أبيض وأسود)</label>
+      {/^data:image\/png;base64,/.test(String(cfg.receipt.logo_img || '')) && <img alt="" src={String(cfg.receipt.logo_img)} style={{ background: '#fff', maxWidth: 200, maxHeight: 80, padding: 4, borderRadius: 6 }} />}
+      <label>رفع لوجو (PNG/JPG/SVG) <input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const u = await toBwLogo(await readFileAsDataUrl(f)); setRc({ logo_img: u, logo: true }); toast('اللوجو اتجهز (اضغط حفظ)'); } catch (er: any) { toast(er.message, true); } }} /></label>
+      <div><button type="button" className="btn ghost small" onClick={() => setRc({ logo: false, logo_img: '' })}>شيل اللوجو</button></div>
       <label>عرض ورق الطباعة <select value={String(cfg.receipt.width)} onChange={(e) => setRc({ width: Number(e.target.value) === 58 ? 58 : 80 })}><option value="80">80 مم</option><option value="58">58 مم</option></select></label>
       <div className="r-title">التشغيل</div>
       <label>أنواع الغرف (سطر لكل نوع: كود|الاسم) <textarea rows={3} dir="ltr" value={typesTxt} onChange={(e) => setTypesTxt(e.target.value)} /></label>
@@ -69,7 +83,7 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
       <label>المنطقة الزمنية للتقارير <input className="mini-s" list="o-tz" dir="ltr" value={cfg.tz} onChange={(e) => set({ tz: e.target.value })} /></label>
       <label>اليوم التجاري يبدأ الساعة (0 إلى 12) <input type="number" min={0} max={12} className="mini-s" value={cfg.day_start_hour} onChange={(e) => set({ day_start_hour: Number(e.target.value) })} /></label>
       <label>أقصى مبلغ مصروف للكاشير في المرة <input type="number" min={0} max={100000} className="mini-s" value={cfg.expense_cap} onChange={(e) => set({ expense_cap: Number(e.target.value) })} /></label>
-      <p className="muted small-note">اللون والثيم، لوجو الإيصال وتغيير النصوص: بيتنقلوا في مرحلة لاحقة (القيم الحالية بتفضل زي ما هي عند الحفظ). توكن التليجرام في إعدادات الاستضافة مش هنا.</p>
+      <p className="muted small-note">توكن التليجرام في إعدادات الاستضافة مش هنا.</p>
       <button className="btn" disabled={busy} onClick={save}>حفظ الإعدادات</button>
 
       <div className="r-title" style={{ marginTop: 18 }}>صلاحيات الكاشير</div>

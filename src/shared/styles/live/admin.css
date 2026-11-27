@@ -213,3 +213,4 @@ textarea{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:var(
 .tbl-btn.on{background:var(--a-cyan);color:#06222a;border-color:var(--a-cyan)}
 .tbl-name{width:100%;margin-bottom:8px}
 .cart-row .cur{flex:1 1 100%}.cart-row .name{flex:0 0 auto;min-width:34px;text-align:center}.cart-row .name:last-child{margin-inline-start:auto}
+.off-banner{position:sticky;top:0;z-index:30;background:#3a2a06;border:1px solid var(--a-amber);color:#ffe9b0;border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}

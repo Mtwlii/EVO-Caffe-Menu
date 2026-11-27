@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { DrinkPicker } from '@/features/menu';
+import { isQueued } from '@/features/offline-queue';
 import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
 import { TablePicker, tableLabel, type TableId } from '@/features/tables';
 import { addLine, cartTotal, changeQty, discountOf, validateSale, type CartLine, type DiscKind } from '../lib/sale';
@@ -30,8 +31,8 @@ export function QuickSaleTab() {
     const snap = cart, snapTotal = total, snapDisc = dsum, snapName = name.trim();
     setBusy(true);
     try {
-      await createSale({ kind, table, customer: name, lines: cart, disc, discVal: parseInt(dv, 10) || 0, note });
-      toast('اتسجل البيع');
+      const res = await createSale({ kind, table, customer: name, lines: cart, disc, discVal: parseInt(dv, 10) || 0, note });
+      if (isQueued(res)) toast('أوفلاين: البيع اتحفظ وهيتسجّل لما النت يرجع', true); else toast('اتسجل البيع');
       const tt: [string, string, 'total'?][] = snapDisc ? [['المجموع', snapTotal + ' جنيه'], ['الخصم', '− ' + snapDisc + ' جنيه']] : [];
       tt.push(['الإجمالي', snapTotal - snapDisc + ' جنيه', 'total']);
       setRc({ place: kind === 'table' ? 'ترابيزة ' + table : 'تيك أواي', customerName: snapName || undefined, meta: [['الوقت', stamp()]], lines: snap.map((l) => [l.qty + ' × ' + l.name, l.qty * l.price + ' جنيه']), totals: tt });

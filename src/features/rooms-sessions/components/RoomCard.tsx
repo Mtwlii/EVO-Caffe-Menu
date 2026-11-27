@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DrinkPicker } from '@/features/menu';
 import { ReceiptModal, BillModal, stamp, type ReceiptData } from '@/features/receipts';
 import { useAdmin } from '@/features/admin-shell/context';
+import { isQueued, useQueue } from '@/features/offline-queue';
 import { digits, fmtDur, rkey, sessionTotals, type AdjKind, type Rates, type Segment, type SessionItem } from '../lib/billing';
 import * as svc from '../services/rooms';
 import type { CloseReport, Room, RoomSession } from '../services/rooms';
@@ -18,7 +19,9 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
   const { can, typeIds, typeLabel, tierLabel, toast, cfg } = useAdmin();
   const type = room.room_type || typeIds[0];
   const sSegs = useMemo(() => (ses ? segs.filter((g) => g.session_id === ses.id) : []), [segs, ses]);
-  const sItems = useMemo(() => (ses ? items.filter((x) => x.session_id === ses.id) : []), [items, ses]);
+  const { items: queued } = useQueue();
+  // items added while offline show on the card right away (marked pending) until the queue sends them
+  const sItems = useMemo(() => (ses ? [...items.filter((x) => x.session_id === ses.id), ...queued.filter((q) => q.rpc === 'add_session_item' && q.args.p_session === ses.id).map((q, i) => ({ id: -1 - i, session_id: ses.id, name: String(q.args.p_name) + ' (مستني النت)', price: Number(q.args.p_price), qty: Number(q.args.p_qty), source: 'manual' }) as unknown as SessionItem)] : []), [items, ses, queued]);
   const openSeg = sSegs.find((g) => !g.ended_at);
   const curSeg = sSegs.length ? sSegs[sSegs.length - 1] : null;
   const isVip = ses ? !!(curSeg && curSeg.vip) : !!room.vip;
@@ -31,7 +34,7 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
   const [voidFor, setVoidFor] = useState<number | null>(null); const [why, setWhy] = useState('');
   const [bill, setBill] = useState<{ rep: CloseReport; receipt: ReceiptData } | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
-  const run = async (f: () => Promise<unknown>, ok: string, fail: string) => { setBusy(true); try { await f(); if (ok) toast(ok); reload(); } catch (e: any) { toast(fail + ': ' + (e.offline ? 'محتاج نت' : e.message), true); } setBusy(false); };
+  const run = async (f: () => Promise<unknown>, ok: string, fail: string) => { setBusy(true); try { const r = await f(); if (isQueued(r)) toast('أوفلاين: اتحفظ وهيتسجّل لما النت يرجع', true); else if (ok) toast(ok); reload(); } catch (e: any) { toast(fail + ': ' + (e.offline ? 'محتاج نت' : e.message), true); } setBusy(false); };
   const gate = (p: string) => ({ disabled: busy || !can(p), title: can(p) ? undefined : 'الأدمن قفل الصلاحية دي' });
 
   const totals = ses ? sessionTotals(sSegs, sItems, ses.room_type || type, rates, { kind: dk, val: digits(dv)[0] || 0 }, { kind: sk, val: digits(sv)[0] || 0 }, now) : null;
@@ -43,7 +46,10 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
     setBusy(true);
     const rcItems = sItems.filter((x) => !x.voided_at); const rcSegs = sSegs.slice(); const startedAt = new Date(ses.started_at);
     try {
-      const rep = await svc.closeSession({ p_session_id: ses.id, p_discount_kind: dk || null, p_discount_value: digits(dv)[0] || 0, p_service_kind: sk || null, p_service_value: digits(sv)[0] || 0 });
+      const res = await svc.closeSession({ p_session_id: ses.id, p_discount_kind: dk || null, p_discount_value: digits(dv)[0] || 0, p_service_kind: sk || null, p_service_value: digits(sv)[0] || 0 });
+      const tt0 = totals!; const dep0 = ses.deposit_amount || 0;
+      const rep: CloseReport = isQueued(res) ? { minutes: Math.round(ms / 60000), time_amount: tt0.timeCost, items_amount: tt0.itemsCost, discount_amount: tt0.discount, service_amount: tt0.service, total: tt0.total, deposit: dep0, remaining: tt0.total - dep0 } : res;
+      if (isQueued(res)) toast('أوفلاين: الحساب اتحسب على الجهاز وهيتسجّل لما النت يرجع', true);
       const endAt = Date.now();
       const lines: ReceiptData['lines'] = [['الوقت (' + rep.minutes + ' دقيقة)', rep.time_amount + ' جنيه']];
       if (rcSegs.length > 1) rcSegs.forEach((g) => { const m = Math.round(((g.ended_at ? new Date(g.ended_at).getTime() : endAt) - new Date(g.started_at).getTime()) / 60000); if (m > 0) lines.push(['   ' + tierLabel(g.controllers) + (g.vip ? ' · VIP' : '') + ' · ' + m + ' د', '', 'sub']); });

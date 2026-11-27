@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ShiftBar } from '@/features/shifts';
 import { useAdmin } from '@/features/admin-shell/context';
+import { useQueue } from '@/features/offline-queue';
 import { addRoom, loadRooms, type RoomsData } from '../services/rooms';
 import { RatesEditor } from './RatesEditor';
 import { RoomCard } from './RoomCard';
@@ -9,10 +10,13 @@ import { RoomCard } from './RoomCard';
 export function RoomsTab() {
   const { toast, typeIds, typeLabel } = useAdmin();
   const [d, setD] = useState<RoomsData | null>(null);
+  const { items: queued } = useQueue();
   const [n, setN] = useState({ name: '', code: '', type: typeIds[0] });
   const reload = useCallback(() => { loadRooms().then(setD).catch((e) => toast('فشل تحميل الغرف: ' + (e.offline ? 'مفيش نت' : e.message), true)); }, [toast]);
   useEffect(reload, [reload]);
   if (!d) return <div className="muted">جاري التحميل...</div>;
+  const closed = queued.filter((q) => q.rpc === 'close_room_session').map((q) => q.args.p_session_id); // closed offline: hide until sent
+  const open = d.open.filter((x) => !closed.includes(x.id));
   const add = async () => {
     if (!n.name.trim()) return toast('اكتب اسم الغرفة', true);
     try { await addRoom({ name: n.name.trim(), code: n.code.trim() || null, room_type: n.type, sort: d.rooms.length + 1 }); toast('الغرفة اتضافت'); setN({ ...n, name: '', code: '' }); reload(); } catch (e: any) { toast('فشل الإضافة: ' + e.message, true); }
@@ -20,9 +24,10 @@ export function RoomsTab() {
   return (
     <div>
       <p className="muted">ابدأ جلسة لما الزبون يدخل، واقفلها لما يخلص. الحساب بالدقيقة على سعر الساعة.</p>
+      {d.cachedAt && <p className="muted">{'أوفلاين: معروض من آخر نسخة محفوظة (' + new Date(d.cachedAt).toLocaleTimeString('ar-EG') + ')'}</p>}
       <ShiftBar shift={d.shift} past={d.past} reload={reload} />
       <RatesEditor rates={d.rates} reload={reload} />
-      {d.rooms.map((r) => <RoomCard key={r.id + ':' + (d.open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={d.open.find((x) => x.room_id === r.id)} segs={d.segs} items={d.items} rates={d.rates} reload={reload} />)}
+      {d.rooms.map((r) => <RoomCard key={r.id + ':' + (open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={open.find((x) => x.room_id === r.id)} segs={d.segs} items={d.items} rates={d.rates} reload={reload} />)}
       <div className="room adm-only">
         <div className="r-title">ضيف غرفة جديدة</div>
         <div className="r-add">
