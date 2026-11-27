@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { advanceBalances, expenseTotal, hours, monthRange, summarizeAttendance, who } from './ops';
+assert.equal(who('ali@staff.evo.invalid'), 'ali'); assert.equal(who('a@b.com'), 'a');
+assert.equal(hours('2026-11-01T10:00:00Z', '2026-11-01T12:30:00Z'), 2.5); assert.equal(hours('2026-11-01T10:00:00Z', null), 0);
+const [a, b] = monthRange('2026-11'); assert.ok(a < b);
+const s = summarizeAttendance([{ id: 1, staff_email: 'x', check_in: '2026-11-01T10:00:00Z', check_out: '2026-11-01T14:00:00Z' }, { id: 2, staff_email: 'x', check_in: '2026-11-01T18:00:00Z', check_out: '2026-11-01T20:00:00Z' }, { id: 3, staff_email: 'y', check_in: '2026-11-02T10:00:00Z' }]);
+assert.equal(s[0].total, 6); assert.equal(s[0].days, 1); assert.equal(s[1].total, 0);
+const r = advanceBalances([{ id: 1, at: '2026-11-05T00:00:00Z', staff_email: 'x', kind: 'advance', amount: 500 }, { id: 2, at: '2026-11-20T00:00:00Z', staff_email: 'x', kind: 'repay', amount: 200 }, { id: 3, at: '2026-10-01T00:00:00Z', staff_email: 'x', kind: 'advance', amount: 100 }, { id: 4, at: '2026-11-06T00:00:00Z', staff_email: 'x', kind: 'advance', amount: 999, voided_at: 'z' }], '2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z');
+assert.equal(r.bal.x, 400); assert.equal(r.month.x, 300);
+assert.equal(expenseTotal([{ amount: 50 }, { amount: 20, voided_at: 'x' }]), 50);
+console.log('ops ok');

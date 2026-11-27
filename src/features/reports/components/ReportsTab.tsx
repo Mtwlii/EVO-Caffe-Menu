@@ -1,0 +1,51 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { useAdmin } from '@/features/admin-shell/context';
+import { who } from '@/features/attendance-expenses';
+import { downloadCsv } from '@/shared/lib/csv';
+import { barPct, monthStart, totals, ymd, type Dashboard } from '../lib/dash';
+import { exportAll, loadDashboard } from '../services/dashboard';
+
+const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) => (
+  <div className="dash-t"><div className="dash-r dash-h">{head.map((h) => <span key={h}>{h}</span>)}</div>{rows.map((r, i) => <div className="dash-r" key={i}>{r.map((c, j) => <span key={j}>{String(c)}</span>)}</div>)}</div>
+);
+
+/** Admin reports: revenue, item cost, expenses, profit per day / item / hour / room / cashier. All numbers come from the `dashboard` RPC. */
+export function ReportsTab() {
+  const { toast } = useAdmin();
+  const [d1, setD1] = useState(ymd(monthStart(new Date()))); const [d2, setD2] = useState(ymd(new Date()));
+  const [d, setD] = useState<Dashboard | null>(null); const [err, setErr] = useState('');
+  const run = useCallback((a: string, b: string) => { setD(null); setErr(''); loadDashboard(a, b).then(setD).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => { run(d1, d2); /* first load only */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const t = d ? totals(d.days || []) : null; const mx = d ? Math.max(...(d.days || []).map((x) => Number(x.revenue)), 1) : 1; const hm = d ? Math.max(...(d.hours || []).map((x) => Number(x.revenue)), 1) : 1;
+  const backup = () => exportAll().then((j) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j)], { type: 'application/json' })); a.download = 'backup-' + ymd(new Date()) + '.json'; a.click(); toast('اتحملت النسخة'); }).catch((e) => toast('فشل: ' + e.message, true));
+  return (
+    <div className="room ops-sec"><div className="r-title">التقارير: المبيعات والأرباح</div>
+      <div className="row"><div className="cur">من</div><input className="mini-in" type="date" value={d1} onChange={(e) => setD1(e.target.value)} /><div className="cur">إلى</div><input className="mini-in" type="date" value={d2} onChange={(e) => setD2(e.target.value)} />
+        <button className="btn small ghost" onClick={() => { const n = ymd(new Date()); setD1(n); setD2(n); run(n, n); }}>النهارده</button>
+        <button className="btn small ghost" onClick={() => { const a = ymd(monthStart(new Date())), b = ymd(new Date()); setD1(a); setD2(b); run(a, b); }}>الشهر ده</button>
+        <button className="btn small" onClick={() => run(d1, d2)}>اعرض</button></div>
+      {err && <div className="muted">{'تعذر التحميل: ' + err}</div>}
+      {!d && !err && <div className="muted">بيحمّل...</div>}
+      {d && t && <div>
+        <div className="dash-cards">{([['الإيراد', t.revenue], ['تكلفة الأصناف', t.cost], ['المصروفات', t.expenses], ['صافي الربح', t.profit], ['هامش الربح', t.margin === null ? '—' : t.margin + '%']] as [string, number | string][]).map((c, i) => (
+          <div className={'dash-card' + (i === 3 ? ' hi' : '')} key={c[0]}><div className="dash-k">{c[0]}</div><div className="dash-v">{typeof c[1] === 'number' ? Math.round(c[1]) + ' جنيه' : c[1]}</div></div>))}</div>
+        <div className="muted">{'اليوم التجاري بتوقيت ' + d.tz + ' ويبدأ الساعة ' + d.day_start_hour + ':00. التكلفة بتتحسب من الوصفات أو تكلفة الصنف، والأصناف بدون تكلفة بتتحسب صفر.'}</div>
+        <div className="name">يوم بيوم</div>
+        <div className="dash-t"><div className="dash-r dash-h">{['اليوم', 'غرف', 'مبيعات', 'مصروفات', 'تكلفة', 'ربح'].map((h) => <span key={h}>{h}</span>)}</div>
+          {(d.days || []).map((x) => <div className="dash-r" key={x.day}>{[x.day, x.rooms, x.sales, x.expenses, Math.round(x.cost), Math.round(x.profit)].map((v, i) => <span key={i}>{String(v)}</span>)}<i className="dash-bar" style={{ width: barPct(x.revenue, mx) + '%' }} /></div>)}</div>
+        <div className="name">أعلى الأصناف مبيعاً</div>
+        <Table head={['الصنف', 'العدد', 'الإيراد', 'التكلفة']} rows={(d.top_items || []).map((x) => [x.name, x.qty, x.revenue, Math.round(x.cost)])} />
+        <div className="name">أوقات الذروة (الإيراد حسب الساعة)</div>
+        <div className="dash-t">{(d.hours || []).map((x) => <div className="dash-r" key={x.hr}><span>{String(x.hr).padStart(2, '0') + ':00'}</span><span>{x.n + ' عملية'}</span><span>{x.revenue + ' جنيه'}</span><i className="dash-bar" style={{ width: barPct(x.revenue, hm) + '%' }} /></div>)}</div>
+        <div className="name">حسب الغرفة</div>
+        <Table head={['الغرفة', 'جلسات', 'دقائق', 'الإيراد']} rows={(d.rooms || []).map((x) => [x.name, x.sessions, x.minutes, x.amount])} />
+        <div className="name">حسب الكاشير</div>
+        <Table head={['الكاشير', 'عمليات', 'الإيراد']} rows={(d.cashiers || []).map((x) => [who(x.who), x.n, x.amount])} />
+        <button className="btn small ghost" onClick={() => downloadCsv('report-' + d1 + '_' + d2 + '.csv', [['اليوم', 'غرف', 'مبيعات', 'إيراد', 'مصروفات', 'تكلفة', 'ربح'], ...(d.days || []).map((x) => [x.day, x.rooms, x.sales, x.revenue, x.expenses, x.cost, x.profit])])}>تصدير CSV</button>
+        <button className="btn small ghost" onClick={backup}>نسخة احتياطية كاملة (JSON)</button>
+      </div>}
+    </div>
+  );
+}
