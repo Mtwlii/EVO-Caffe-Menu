@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AccountTab, LoginForm, fetchRole, hasSession, signOut, type Role } from '@/features/auth';
 import { SettingsTab, applyTheme, loadConfig, permOn, mergeConfig, type AppConfig } from '@/features/settings';
 import { RoomsTab } from '@/features/rooms-sessions';
+import { useLabelSwap } from '../hooks/useLabelSwap';
 import { AdminContext, type AdminCtx } from '../context';
 import { QuickSaleTab } from '@/features/quick-sale';
 import { OrdersTab } from '@/features/orders-board';
@@ -44,6 +45,7 @@ export function AdminShell() {
     role, cfg, toast, can: (p) => role === 'admin' || permOn(cfg.cashier_perms, p),
     typeLabel: (id) => cfg.room_types.find((x) => x.id === id)?.label || id, tierLabel: (c) => (cfg.tiers as Record<string, string>)[String(c)] || String(c), typeIds: cfg.room_types.map((x) => x.id),
   } : null;
+  useLabelSwap(String(cfg.labels || ''), cfg.currency, view === 'app');
   const out = () => { signOut(); setRole(null); setView('login'); };
   const tabs = TABS.filter((t) => role === 'admin' || !t.admin);
   const cur = TABS.find((t) => t.id === tab)!;

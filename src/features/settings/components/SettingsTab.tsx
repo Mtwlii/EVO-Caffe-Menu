@@ -83,6 +83,7 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
       <label>المنطقة الزمنية للتقارير <input className="mini-s" list="o-tz" dir="ltr" value={cfg.tz} onChange={(e) => set({ tz: e.target.value })} /></label>
       <label>اليوم التجاري يبدأ الساعة (0 إلى 12) <input type="number" min={0} max={12} className="mini-s" value={cfg.day_start_hour} onChange={(e) => set({ day_start_hour: Number(e.target.value) })} /></label>
       <label>أقصى مبلغ مصروف للكاشير في المرة <input type="number" min={0} max={100000} className="mini-s" value={cfg.expense_cap} onChange={(e) => set({ expense_cap: Number(e.target.value) })} /></label>
+      <details className="adv"><summary>متقدم: تغيير نصوص في التطبيق (اختياري)</summary><label>سطر: النص القديم=&gt;النص الجديد<textarea rows={3} maxLength={2000} value={String(cfg.labels || '')} onChange={(e) => set({ labels: e.target.value })} /></label></details>
       <p className="muted small-note">توكن التليجرام في إعدادات الاستضافة مش هنا.</p>
       <button className="btn" disabled={busy} onClick={save}>حفظ الإعدادات</button>
 

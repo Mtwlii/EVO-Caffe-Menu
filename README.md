@@ -19,10 +19,10 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 - [x] M4 menu editor (categories/items CRUD, order, hide, out-of-stock, highlight, images), customer menu now reads menu_categories/menu_items (cached in localStorage, static menu as fallback, out-of-stock badge), inventory (stock in/out/waste, low-stock alert, blind physical count, recipes and cost, moves log + CSV), `/order` tracking page (polls get_order_status every 15s). Order status changes still come from Telegram buttons like live. Unit tests for prices, DB-to-sections, stock math, tracking links
 - [x] M5 attendance (check in/out, admin monthly view, edit/add records, CSV), shift expenses (cap shown, void), advances and repayments with balances, reports/dashboard (revenue, item cost, expenses, profit, per day/item/hour/room/cashier, CSV, full JSON backup via export_all). Unit tests for ops and dashboard math
 - [x] M6 offline queue (sales, expenses, drinks, closing a room are saved on the device when there is no network and replayed in order; server refusals shown as conflicts; rooms shown from the last saved copy), backups (scripts/backup.js, scripts/restore-sql.js, in-app JSON export, docs/BACKUPS.md), theme colors + presets (admin and customer menu), receipt logo (black and white, upload), final docs. Unit tests for queue and theme
+- [x] Text overrides: Settings > متقدم, one `old=>new` per line, stored in app_settings.value.labels, applied in the admin pages only (hook features/admin-shell/hooks/useLabelSwap.ts, logic in features/settings/lib/labels.ts, unit test). The word 'جنيه' is swapped for the configured currency
 
 ## Roadmap
 - [ ] M1 leftover: test `/api/order` with the real test bot (needs TEST token + group id)
-- [ ] Text overrides ('labels' swaps from live settings) not ported yet
 - [ ] Real-login verification of every RPC against the TEST project (all UI tested with mocked responses so far)
 
 ## Run
@@ -86,4 +86,5 @@ See `.env.example` and docs/MIGRATION.md section 4. NEXT_PUBLIC_SUPABASE_URL / N
 - Advance option missing for a cashier: the 'advance' permission is off (default), turn it on in Settings.
 - Banner says operations are waiting: no network, or the server refused them; open the conflict list to see why. Queue is in the browser (localStorage), so clear it only from the banner.
 - Colors look wrong on the customer menu: theme is cached in localStorage (evo-next-theme-cache-v1); reset colors in Settings and save.
+- A text swap does not apply or hits the wrong text: lines must be `old=>new`, one per line; it only runs on admin pages (not the customer menu); the swap is plain text match, so a short `old` also changes longer phrases.
 - Tests: `npx tsx <file>.test.ts` (billing, shift report, choices, tables, normalize, orderPayload, settings).
