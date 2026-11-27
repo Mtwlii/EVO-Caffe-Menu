@@ -6,14 +6,16 @@ import { RoomsTab } from '@/features/rooms-sessions';
 import { AdminContext, type AdminCtx } from '../context';
 import { QuickSaleTab } from '@/features/quick-sale';
 import { OrdersTab } from '@/features/orders-board';
+import { MenuEditorTab } from '@/features/menu-editor';
+import { InventoryTab } from '@/features/inventory';
 import { StaffTab } from '@/features/staff';
 import { isConfigured } from '@/shared/lib/supabase';
 import { useToast } from '@/shared/ui/useToast';
 
 type TabId = 'menu' | 'rooms' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'staff' | 'settings' | 'account';
 const TABS: { id: TabId; label: string; admin?: boolean; soon?: string }[] = [
-  { id: 'menu', label: 'المنيو', admin: true, soon: 'M4' }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'orders', label: 'الطلبات' },
-  { id: 'sale', label: 'بيع سريع' }, { id: 'ops', label: 'الحضور والمالية', soon: 'M5' }, { id: 'stock', label: 'المخزون', soon: 'M4' },
+  { id: 'menu', label: 'المنيو', admin: true }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'orders', label: 'الطلبات' },
+  { id: 'sale', label: 'بيع سريع' }, { id: 'ops', label: 'الحضور والمالية', soon: 'M5' }, { id: 'stock', label: 'المخزون' },
   { id: 'dash', label: 'التقارير', admin: true, soon: 'M5' }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
 ];
 
@@ -50,6 +52,8 @@ export function AdminShell() {
           <AdminContext.Provider value={ctx}>
           <section>
             <div className="tabs">{tabs.map((t) => <button key={t.id} className={t.id === tab ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
+            {tab === 'menu' && <MenuEditorTab />}
+            {tab === 'stock' && <InventoryTab />}
             {tab === 'rooms' && <RoomsTab />}
             {tab === 'sale' && <QuickSaleTab />}
             {tab === 'orders' && <OrdersTab />}

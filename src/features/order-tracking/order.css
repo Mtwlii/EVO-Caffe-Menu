@@ -1,0 +1,7 @@
+.ot{font-family:'Cairo',sans-serif;background:#17100b;color:#f7eddc;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.ot h1{color:#f5c800;font-size:22px;margin-bottom:8px}.ot .sub{color:#cdbfa8;font-size:14px;margin-bottom:32px}
+.ot .steps{width:100%;max-width:360px;display:flex;flex-direction:column}
+.ot .step{display:flex;align-items:center;gap:14px;padding:14px 4px;opacity:.35}.ot .step.on{opacity:1}
+.ot .dot{width:34px;height:34px;border-radius:50%;border:2px solid #f5c800;display:grid;place-items:center;font-size:16px;flex-shrink:0}
+.ot .step.on .dot{background:#f5c800;color:#17100b}.ot .t{font-size:16px;font-weight:700}
+.ot .msg{margin-top:28px;color:#cdbfa8;font-size:13px}.ot .err{color:#ff8a80}.ot a.back{margin-top:36px;color:#f5c800;font-size:14px}

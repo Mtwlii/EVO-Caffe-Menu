@@ -6,16 +6,18 @@ import { MENU } from '../data';
 import { LOGO, STEAM } from '../data/logo';
 import { SPRITE } from '../data/sprite';
 import { matches } from '../lib/normalize';
+import { cachedMenu, fetchLiveMenu } from '../services/liveMenu';
 import type { MenuItem } from '../types';
 
 function ItemRow({ item, api, open, cat }: { item: MenuItem; api: ReturnType<typeof useCart>; open: (i: MenuItem) => void; cat?: string }) {
   const cls = cat ? 'f-card' : 'item';
   return (
-    <div className={cls + (item.hl && !cat ? ' highlight-item' : '') + (item.prices.length > 1 ? ' dual' : '')}>
+    <div className={cls + (item.hl && !cat ? ' highlight-item' : '') + (item.prices.length > 1 ? ' dual' : '') + (item.oos ? ' oos' : '')}>
       {cat && <span className="f-cat">{cat}</span>}
       <div className="item-left tap" onClick={() => open(item)}>
         <div className="item-name">{item.name}{item.hl && <span className="badge"><svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.600 5.600 6.100.7-4.500 4.200 1.200 6L12 16.600 6.600 19.700l1.200-6L3.300 9.500l6.100-.7z" /></svg>مميز</span>}</div>
         {item.desc && <div className="item-desc">{item.desc}</div>}
+        {item.oos && <span className="oos-badge">خلص</span>}
       </div>
       <div className="item-price">{item.prices[0]}{item.prices[1] && <span className="price-unit">/{item.prices[1]}</span>}</div>
       <div className="qty">
@@ -37,6 +39,8 @@ function ItemRow({ item, api, open, cat }: { item: MenuItem; api: ReturnType<typ
 
 export function MenuPage() {
   const api = useCart();
+  const [menu, setMenu] = useState(MENU);
+  useEffect(() => { const c = cachedMenu(); if (c) setMenu(c); fetchLiveMenu().then((m) => m && setMenu(m)); }, []);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const [view, setView] = useState<SheetView>({ v: 'none' });
@@ -49,8 +53,8 @@ export function MenuPage() {
   const open = (i: MenuItem) => setView({ v: 'detail', name: i.name, prices: i.prices, desc: i.desc });
   const n = count(api.cart);
   const searching = !!q.trim();
-  const sections = useMemo(() => MENU.map((s) => ({ ...s, items: s.items.filter((i) => matches(i.name + ' ' + i.desc, q)), extras: searching ? s.extras.filter((e) => matches(e.name, q)) : s.extras })), [q, searching]);
-  const featured = useMemo(() => { const seen = new Set<string>(); const out: { cat: string; item: MenuItem }[] = []; MENU.forEach((s) => s.items.forEach((i) => { if (i.hl && !seen.has(i.name)) { seen.add(i.name); out.push({ cat: s.ar, item: i }); } })); return out; }, []);
+  const sections = useMemo(() => menu.map((s) => ({ ...s, items: s.items.filter((i) => matches(i.name + ' ' + i.desc, q)), extras: searching ? s.extras.filter((e) => matches(e.name, q)) : s.extras })), [menu, q, searching]);
+  const featured = useMemo(() => { const seen = new Set<string>(); const out: { cat: string; item: MenuItem }[] = []; menu.forEach((s) => s.items.forEach((i) => { if (i.hl && !seen.has(i.name)) { seen.add(i.name); out.push({ cat: s.ar, item: i }); } })); return out; }, [menu]);
   const visible = sections.filter((s) => (tab === 'all' || s.id === tab) && (!searching || s.items.length || s.extras.length));
   const anyHit = !searching || sections.some((s) => s.items.length || s.extras.length);
   const extras = (s: typeof sections[number]) => s.extras.length > 0 && (
@@ -101,7 +105,7 @@ export function MenuPage() {
         </div>
         <div className="nav-tabs" id="navTabs">
           <button className={'nav-tab' + (tab === 'all' ? ' active' : '')} onClick={() => { setTab('all'); setQ(''); }}><svg className="ico" aria-hidden="true"><use href="#i-all" /></svg>الكل</button>
-          {MENU.map((s) => (
+          {menu.map((s) => (
             <button key={s.id} className={'nav-tab' + (tab === s.id ? ' active' : '')} onClick={() => { setTab(s.id); setQ(''); }}>
               <svg className="ico" aria-hidden="true"><use href={'#i-' + s.id} /></svg>{s.ar === 'مشروبات غازية' ? 'غازية' : s.ar}
             </button>))}
