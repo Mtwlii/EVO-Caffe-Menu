@@ -1,0 +1,70 @@
+import { createHash } from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { cleanOrder, MAX_BODY, s } from '@/features/telegram-orders';
+
+// Port of live api/order.js. Env only, no hard-coded project: if Supabase env is missing the order still goes to Telegram untracked.
+const hits = new Map<string, number[]>(); // best-effort per-instance rate limit
+const WINDOW = 60000, MAX_HITS = Number(process.env.ORDER_RATE_LIMIT || 20);
+const fail = (code: number, error: string) => NextResponse.json({ ok: false, error }, { status: code });
+
+export async function POST(req: Request) {
+  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return fail(503, 'not configured');
+  const host = req.headers.get('host') || '', origin = req.headers.get('origin') || '';
+  if (origin && origin.replace(/^https?:\/\//, '') !== host) return fail(403, 'origin');
+
+  const ip = (req.headers.get('x-forwarded-for') || 'x').split(',')[0].trim(), now = Date.now();
+  const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW);
+  if (recent.length >= MAX_HITS) return fail(429, 'rate');
+  recent.push(now); hits.set(ip, recent);
+
+  const raw = await req.text();
+  if (raw.length > MAX_BODY) return fail(413, 'size');
+  let b: any; try { b = JSON.parse(raw); } catch { return fail(400, 'json'); }
+  if (b && b.hp) return NextResponse.json({ ok: true }); // honeypot
+  const o = cleanOrder(b);
+  if (typeof o === 'string') return fail(400, o);
+
+  const SUPA_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  const SUPA_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const rpc = (name: string, body: unknown) => fetch(SUPA_URL + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SUPA_KEY, authorization: 'Bearer ' + SUPA_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  let brandName = 'المنيو', cur = 'جنيه';
+  if (SUPA_URL && SUPA_KEY) {
+    try {
+      const cr = await fetch(SUPA_URL + '/rest/v1/app_settings?key=eq.config&select=value', { headers: { apikey: SUPA_KEY, authorization: 'Bearer ' + SUPA_KEY } });
+      const cj = cr.ok ? await cr.json() : [];
+      if (cj[0]?.value) { brandName = s(cj[0].value.brand?.name, 40) || brandName; cur = s(cj[0].value.currency, 12) || cur; }
+    } catch {}
+  }
+  const text = ['🧾 طلب جديد من ' + brandName, o.type + ' رقم: ' + o.num];
+  if (o.who) text.push('الاسم: ' + o.who);
+  text.push('', o.lines.join('\n'), '', 'الإجمالي: ' + o.total + ' ' + cur);
+  if (o.note) text.push('ملاحظات: ' + o.note);
+
+  let tracked = false;
+  if (o.id && SUPA_URL && SUPA_KEY) {
+    try {
+      const r = await rpc('create_order', { p_id: o.id, p_edit_key: o.key, p_summary: { type: o.type, num: o.num, who: o.who, note: o.note, total: o.total, items: o.items } });
+      tracked = r.ok;
+    } catch {}
+  }
+  if (o.type === 'غرفة' && SUPA_URL && SUPA_KEY) {
+    try { // secret derived from the bot token, same scheme as live (server only)
+      const secret = createHash('sha256').update('room-attach|' + token).digest('hex');
+      await rpc('attach_order_to_room', { p_code: o.num, p_order_id: o.id, p_secret: secret, p_items: o.items.map((x) => ({ name: x.name, price: x.price, qty: x.qty })) });
+    } catch {}
+  }
+
+  const msg: Record<string, unknown> = { chat_id: chat, text: text.join('\n') };
+  if (tracked) msg.reply_markup = { inline_keyboard: [[
+    { text: 'مقبول', callback_data: `s:${o.id}:${o.key}:a` }, { text: 'بيتحضّر', callback_data: `s:${o.id}:${o.key}:p` }, { text: 'جاهز ✅', callback_data: `s:${o.id}:${o.key}:r` }]] };
+  const post = (id: unknown) => fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...msg, chat_id: id }) });
+  try {
+    let r = await post(chat); let j: any = await r.json().catch(() => ({}));
+    const moved = j?.parameters?.migrate_to_chat_id;
+    if (!r.ok && moved) { r = await post(moved); j = await r.json().catch(() => ({})); }
+    if (!r.ok) return NextResponse.json({ ok: false, error: 'telegram', code: r.status, detail: s(j.description, 80) }, { status: 502 });
+    return NextResponse.json({ ok: true, tracked, id: tracked ? o.id : null });
+  } catch (e: any) { return NextResponse.json({ ok: false, error: 'network', detail: s(e?.message, 80) }, { status: 502 }); }
+}

@@ -1,0 +1,105 @@
+'use client';
+import { useState } from 'react';
+import { CURRENCY } from '@/shared/lib/config';
+import { validatePlace } from '../lib/place';
+import { count, sendOrder, total, whatsappUrl } from '../services/sendOrder';
+import type { useCart } from '../hooks/useCart';
+import type { PlaceType } from '../types';
+
+type CartApi = ReturnType<typeof useCart>;
+export type SheetView =
+  | { v: 'none' }
+  | { v: 'detail'; name: string; prices: number[]; desc: string }
+  | { v: 'cart' } | { v: 'details' }
+  | { v: 'done'; mode: 'auto' | 'failed'; trackUrl: string | null };
+
+function Head({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose: () => void }) {
+  return (
+    <div className="sheet-head">
+      {onBack && <button className="sheet-back-btn" aria-label="رجوع" onClick={onBack}>→</button>}
+      <strong>{title}</strong>
+      <button className="sheet-x" aria-label="إغلاق" onClick={onClose}>×</button>
+    </div>
+  );
+}
+
+function Stepper({ q, onMinus, onPlus }: { q: number; onMinus: () => void; onPlus: () => void }) {
+  return (<div className="stepper"><button className="q-btn" onClick={onPlus}>+</button><span className="q-n on">{q}</span><button className="q-btn" onClick={onMinus}>−</button></div>);
+}
+
+export function CartSheet({ api, view, setView, toast }: { api: CartApi; view: SheetView; setView: (v: SheetView) => void; toast: (t: string) => void }) {
+  const { cart, info, setInfo, add, setNote, clear } = api;
+  const close = () => setView({ v: 'none' });
+  const [p, setP] = useState<number | null>(null);
+  const [q, setQ] = useState(1);
+  const [note, setDetailNote] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  if (view.v === 'none') return null;
+
+  let content: React.ReactNode = null;
+  if (view.v === 'detail') {
+    const price = p ?? view.prices[0];
+    content = (<>
+      <Head title={view.name} onClose={close} />
+      {view.desc && <div className="d-desc">{view.desc}</div>}
+      <div className="d-row"><span className="d-lbl">السعر</span><div className="d-price">{price} {CURRENCY}</div></div>
+      {view.prices.length > 1 && <div className="d-prices">{view.prices.map((x) => <button key={x} className={'chip' + (x === price ? ' on' : '')} onClick={() => setP(x)}>{x} {CURRENCY}</button>)}</div>}
+      <div className="d-row"><span className="d-lbl">الكمية</span><Stepper q={q} onMinus={() => q > 1 && setQ(q - 1)} onPlus={() => setQ(q + 1)} /></div>
+      <input placeholder="ملاحظة على الصنف (اختياري) مثال: بدون سكر" aria-label="ملاحظة على الصنف" maxLength={80} value={note} onChange={(e) => setDetailNote(e.target.value)} />
+      <button className="send" onClick={() => { add(view.name, price, q, note); close(); toast('تمت إضافة ' + view.name); }}>أضف إلى الطلب · {q * price} {CURRENCY}</button>
+    </>);
+  } else if (view.v === 'cart') {
+    content = (<>
+      <Head title="طلبك" onClose={close} />
+      <div className="sheet-lines">
+        {Object.entries(cart).map(([k, l]) => (
+          <div className="line" key={k}>
+            <div className="line-top">
+              <div className="l-info"><div className="l-name">{l.name}</div><div className="l-sub">{l.price} {CURRENCY}</div></div>
+              <Stepper q={l.qty} onMinus={() => add(l.name, l.price, -1, l.note)} onPlus={() => add(l.name, l.price, 1, l.note)} />
+              <div className="l-sum">{l.qty * l.price}</div>
+            </div>
+            <input className="l-note" placeholder="ملاحظة على الصنف" defaultValue={l.note} maxLength={80} aria-label={'ملاحظة على ' + l.name} onBlur={(e) => setNote(k, e.target.value)} />
+          </div>
+        ))}
+      </div>
+      <div className="sheet-total"><span>الإجمالي</span><span className="t-val">{total(cart)} {CURRENCY}</span></div>
+      <button className="send" onClick={() => setView({ v: 'details' })}>متابعة</button>
+      <button className="clear" onClick={() => { clear(); close(); }}>مسح الطلب</button>
+    </>);
+  } else if (view.v === 'details') {
+    const submit = async () => {
+      const e = validatePlace(info.type, info.num); setErr(e); if (e) return;
+      setSending(true);
+      const r = await sendOrder(cart, info);
+      setSending(false);
+      setView({ v: 'done', mode: r.ok ? 'auto' : 'failed', trackUrl: r.ok && r.tracked && r.id ? `/order?id=${r.id}&key=${r.key}` : null });
+    };
+    content = (<>
+      <Head title="بيانات الطلب" onBack={() => setView({ v: 'cart' })} onClose={close} />
+      <div className="sheet-total"><span>{count(cart)} صنف</span><span className="t-val">{total(cart)} {CURRENCY}</span></div>
+      <div className="place">
+        <div className="seg">{(['طاولة', 'غرفة'] as PlaceType[]).map((t) => <button key={t} className={info.type === t ? 'on' : ''} onClick={() => { setInfo({ type: t }); setErr(null); }}>{t}</button>)}</div>
+        <input inputMode="numeric" autoComplete="off" placeholder={`رقم ${info.type} (مطلوب)`} aria-label="رقم الطاولة أو الغرفة" value={info.num} onChange={(e) => { setInfo({ num: e.target.value }); setErr(null); }} />
+      </div>
+      {err && <div className="place-err">{err}</div>}
+      <input placeholder="الاسم (اختياري)" aria-label="الاسم" maxLength={40} value={info.who} onChange={(e) => setInfo({ who: e.target.value })} />
+      <input placeholder="ملاحظات على الطلب (اختياري)" aria-label="ملاحظات" maxLength={120} value={info.note} onChange={(e) => setInfo({ note: e.target.value })} />
+      <button className="send" disabled={sending || !info.num.trim()} onClick={submit}>{sending ? 'جاري الإرسال...' : 'أرسل الطلب'}</button>
+    </>);
+  } else if (view.v === 'done') {
+    const { mode, trackUrl } = view;
+    content = (<>
+      <Head title="جهزنا طلبك" onClose={close} />
+      <div className="done-mark"><svg className="ico" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg></div>
+      <div className="done-t">{mode === 'auto' ? 'طلبك وصل للكافيه' : 'مقدرناش نبعت الطلب تلقائي. ابعته من واتساب'}</div>
+      <div className="done-s">{info.type} رقم {info.num.trim()} · {count(cart)} صنف · {total(cart)} {CURRENCY}</div>
+      {mode === 'failed' && <button className="send" onClick={() => window.open(whatsappUrl(cart, info), '_blank', 'noopener')}>ابعت على واتساب</button>}
+      {trackUrl && <button className="send" onClick={() => { location.href = trackUrl; }}>تابع حالة طلبك</button>}
+      <button className="clear strong" onClick={() => { clear(); setInfo({ note: '' }); close(); }}>{mode === 'failed' ? 'بعتّه، طلب جديد' : 'طلب جديد'}</button>
+      <button className="clear" onClick={close}>رجوع للمنيو (الطلب يفضل محفوظ)</button>
+    </>);
+  }
+  return (<div className="sheet"><div className="sheet-back" onClick={close} /><div className="sheet-body" role="dialog" aria-modal="true">{content}</div></div>);
+}

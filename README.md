@@ -11,9 +11,10 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 ## Done
 - [x] M0 scaffold: Next.js + TS, Arabic RTL layout, tokens, feature folders, live migrations copied, env template
 - [x] Fixed 15 tables with optional customer name (types + test)
+- [x] M1 customer menu: same look as live (live CSS reused, 170 items, 15 sections, featured strip, Arabic-normalized search, tabs, extras), cart + item sheet + 2-step order, `/api/order` route (Telegram + Supabase create_order), table number validated 1..15, WhatsApp fallback. Unit tests for search, order validation, tables
 
 ## Roadmap
-- [ ] M1 customer menu (original look kept, no changes), cart, order to test Telegram bot
+- [ ] M1 leftovers: live menu overrides from Supabase `menu_items` (prices, out-of-stock), order tracking page `/order`, test with the real test bot
 - [ ] Shared staff add-order picker: scrollable drink list + search box, used under each room, on tables and in quick sale
 - [ ] M2 admin login, settings, staff
 - [ ] M3 rooms/sessions, quick sale, receipts (customer name printed when present)
@@ -25,7 +26,9 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
     npm install
     npm run dev
     npm run build
-    npx tsx src/features/tables/types.test.ts
+    npx tsx src/features/tables/types.test.ts   # also: menu/lib/normalize.test.ts, telegram-orders/services/orderPayload.test.ts
+
+Copy `.env.example` to `.env.local` and add TELEGRAM_* for the TEST bot.
 
 ## Hosting portability (Vercel now, Hostinger later)
 - Standard Next.js, `output: 'standalone'`. No Vercel-only features (no Edge Config, KV, Blob, Vercel cron, `@vercel/*` packages). Rule: do not add them.
