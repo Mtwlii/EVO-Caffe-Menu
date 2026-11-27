@@ -1,0 +1,46 @@
+# Migration guide: moving off Supabase and Vercel
+
+Keep this file updated at every milestone. Test phase: everything on a TEST Supabase project (new account) and Vercel preview. Production later: Hostinger (Node host) and possibly a different database. Facts below come from the live repo's `db/` migrations (copied to `supabase/migrations/`, 001..017) and `api/*.js`; "Status" marks what is built in this copy yet.
+
+## 1. Summary of Supabase dependencies
+| Area | How it is used | Replacement when leaving Supabase |
+|---|---|---|
+| Postgres | All data, plus business logic in SQL functions (RPC) | Any Postgres 15+ (Hostinger VPS, Neon, RDS). Migrations run as-is except auth.* parts |
+| Auth | Email+password via `auth.users`; staff logins created by SQL (writes `auth.users`, `auth.identities`; deletes `auth.sessions`, `auth.refresh_tokens`; ban via `banned_until`) | Own auth (e.g. Auth.js/Lucia) with a `users` table. Rewrite the staff-management functions (006, 007) and every use of `auth.jwt()` |
+| RLS | Policies use `auth.jwt()->>'email'`, helpers `is_admin()`, `is_staff()`, `staff_can(p)` | Keep policies if hosted Postgres still gets a JWT claim (PostgREST/Supabase self-host), or move checks into server code and drop RLS |
+| API | supabase-js from browser (anon key + user JWT) and from server routes | Replace with server actions/route handlers using a pg client (e.g. `pg`, Drizzle). Browser must no longer talk to the DB directly |
+| Storage | None in the live schema (no buckets). Menu photos are static files in `assets/photos` | Nothing to migrate. If buckets are added later, list them here |
+| Realtime | Not required by the schema | n/a (check admin orders board when built) |
+
+## 2. Schema (tables, from migrations)
+menu_overrides, menu_items, menu_costs, orders, rooms, room_rates, room_sessions, room_session_segments, session_items, session_audit, shifts, sales, sale_items, expenses, advances, staff_emails, settings, settings_audit, ops_audit, stock_items, stock_moves, stock_counts, recipes (names from `create table` in 001-017; verify against the files when applying).
+Key SQL functions (business logic lives here): start_room_session, close_room_session, switch_session_controllers, resume_session, set_session_vip, void_session_item, session_accrual, shift_totals, shift_stock_json, close_shift, set_order_status, stock_move, stock_item_save, stock_count, trg_stock_sale (trigger), set_cashier_perms, staff_can, is_staff, is_admin.
+Apply order: 001 to 017 in numeric order. Files 006, 007, 013 and parts of 009 touch `auth.*`: they are the Supabase-specific part.
+
+## 3. New in this copy (not in live yet)
+- Fixed 15 tables, optional customer name per table, printed on receipt when present. Status: types done (`src/features/tables`), DB column/migration pending (will be added as `018_tables.sql`; document it here when written).
+- Staff add-order picker with search. UI only, no schema change.
+
+## 4. Environment variables
+| Var | Used by | Notes |
+|---|---|---|
+| NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY | browser + server | Live code names them SUPABASE_URL / SUPABASE_ANON_KEY. Test project only |
+| SUPABASE_SERVICE_ROLE_KEY | server only | Never expose to browser |
+| TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID | order route, webhook | TEST bot and group here |
+| BACKUP_EMAIL, BACKUP_PASSWORD | backup script | Live `scripts/backup.js` logs in as a user. Use a dedicated backup user |
+Secrets go in the host panel or vault, never in the repo.
+
+## 5. Telegram webhook
+Live: `api/order.js` sends new orders to the group; `api/telegram.js` is the webhook (status buttons, calls `set_order_status` with an edit key). In this copy it becomes route handlers under `src/app/api/`. Moving hosts: deploy, then call Telegram `setWebhook` with the new HTTPS URL (use a secret token header). Do this only for the TEST bot until production cutover. At cutover: switch the live bot's webhook last, after the new site works, and keep the old URL ready to switch back.
+
+## 6. Backups
+Live: `scripts/backup.js` (JSON export via API) and `scripts/restore-sql.js`. Production on a self-managed Postgres: use `pg_dump` on a cron (daily) plus offsite copy. Do not use Vercel cron. Restore test before cutover.
+
+## 7. Hosting steps (Vercel to Hostinger)
+See README "Hosting portability". Short: Node 20+, `npm ci && npm run build`, run `node .next/standalone/server.js`, copy `public/` and `.next/static/`, set env vars, HTTPS, set webhook, point domain. Needs a Node.js capable Hostinger plan.
+
+## 8. Cutover checklist (production)
+1. Freeze changes in live. 2. Export live data (pg_dump data-only or backup.js). 3. Create production DB, apply migrations 001..018. 4. Import data, verify row counts and shift totals against live. 5. Rebuild users (passwords cannot be copied across auth systems unless you export `auth.users` hashes: bcrypt hashes are portable). 6. Deploy app, run smoke test (order, session, close shift, receipt print). 7. Switch DNS and the Telegram webhook. 8. Keep live read-only for a week as fallback.
+
+## 9. Changelog
+- Nov 27 2026: file created at M0, from live migrations 001-017.
