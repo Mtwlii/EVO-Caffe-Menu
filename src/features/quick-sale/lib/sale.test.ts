@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { addLine, cartTotal, changeQty, discountOf, validateSale } from './sale';
+let c = addLine([], { key: 'a', name: 'شاي', price: 20 }, 2);
+c = addLine(c, { key: 'a', name: 'شاي', price: 20 });
+c = addLine(c, { key: 'b', name: 'قهوة', price: 35 });
+assert.equal(cartTotal(c), 20 * 3 + 35);
+assert.equal(changeQty(c, 'b', -1).length, 1);
+assert.equal(discountOf(100, 'percent', 15), 15);
+assert.equal(discountOf(100, 'percent', 500), 100);
+assert.equal(discountOf(100, 'amount', 500), 100);
+assert.equal(discountOf(100, '', 50), 0);
+assert.equal(validateSale('table', 16, c), 'اختار ترابيزة من 1 لـ 15');
+assert.equal(validateSale('table', 15, c), null);
+assert.equal(validateSale('takeaway', null, []), 'السلة فاضية');
+assert.equal(addLine([], { key: 'x', name: 'x', price: 1 }, 99)[0].qty, 50);
+console.log('quick-sale ok');

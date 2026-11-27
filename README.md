@@ -15,12 +15,11 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 
 - [x] M2 admin shell `/admin`: login (admin email or cashier username), role via `staff_role`, tabs like live, account (change password), staff (create/reset/pause/delete via live RPCs), settings (identity, currency, receipt, room types, shifts, tz, day start, expense cap, audited cashier permissions). Other tabs show a placeholder with their milestone
 - [x] M3a rooms/sessions: hourly + VIP rates editor, start/stop sessions, controllers switch, pause/resume, deposit, carry-over, VIP, discount/service, drinks via searchable scrollable picker (DrinkPicker), void with reason, bill + receipt (prints customer name when set), shifts open/close with report and audit log. Unit tests for billing and shift report
+- [x] M3b quick sale (takeaway or one of the 15 fixed tables, optional customer name printed on the receipt, searchable drink picker, custom item, discount, void, shift sales list), orders tab (recent orders + receipt). New migration `018_tables.sql` (sales.customer_name, create_sale takes p_customer and enforces table 1..15). Apply 018 to the TEST project before using the customer name. Unit tests for cart math
 
 ## Roadmap
 - [ ] M1 leftovers: live menu overrides from Supabase `menu_items` (prices, out-of-stock), order tracking page `/order`, test with the real test bot
-- [ ] Picker reuse in tables and quick sale (M3b)
 - [ ] M2 leftovers: theme colors + receipt logo + text overrides in settings
-- [ ] M3b quick sale + 15 tables with optional customer name (migration 018) + orders tab
 - [ ] M4 shifts, orders board, inventory
 - [ ] M5 attendance/expenses, reports
 - [ ] M6 offline queue, backups, polish
@@ -55,6 +54,8 @@ Copy `.env.example` to `.env.local` and add TELEGRAM_* for the TEST bot.
 | Staff | features/staff | RPC staff_* | cashier email is name@staff.evo.invalid |
 | Rooms/sessions | features/rooms-sessions (lib/billing.ts is pure math) | rooms, room_rates, room_sessions, segments, session_items, RPCs start/close/pause/resume/switch/deposit/carry/vip/add_item/void | bill = time by segment rate + items - discount + service |
 | Shifts | features/shifts (lib/report.ts) | shifts, RPC open_shift/close_shift/shift_stock_json | one open shift at a time |
+| Quick sale / tables | features/quick-sale (lib/sale.ts cart math), features/tables | sales, sale_items, RPC create_sale (needs 018), void_sale | table must be 1..15; name optional |
+| Orders tab | features/orders-board | orders | status actions in M4 |
 | Receipts | features/receipts | none (render only) | prints optional customer name |
 
 ## Data flow
@@ -69,4 +70,6 @@ See `.env.example` and docs/MIGRATION.md section 4. NEXT_PUBLIC_SUPABASE_URL / N
 - Empty rooms: migrations 001-017 not applied, or no rows in `rooms`.
 - Order not reaching Telegram: TELEGRAM_* unset or bot not in the group; check the `/api/order` response body.
 - A button does nothing and the toast shows an RPC name: the RPC is missing or RLS blocks the role; check Supabase logs.
+- Sale fails with 'function create_sale ... does not exist' or ignores the name: migration 018 not applied to that Supabase project.
+- Sale says 'no open shift': open a shift in the rooms tab first.
 - Tests: `npx tsx <file>.test.ts` (billing, shift report, choices, tables, normalize, orderPayload, settings).
