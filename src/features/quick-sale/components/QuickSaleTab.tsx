@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { api } from '@/shared/lib/supabase';
 import { useAdmin } from '@/features/admin-shell/context';
 import { useBusy } from '@/features/busy-status';
 import { DrinkPicker } from '@/features/menu';
@@ -24,6 +25,9 @@ export function QuickSaleTab() {
   const [rc, setRc] = useState<ReceiptData | null>(null);
   const [sales, setSales] = useState<Sale[] | null>(null);
   const [reset, setReset] = useState(0);
+  const [noShift, setNoShift] = useState(false); // stays on screen until a shift is open (a toast is easy to miss)
+  const checkShift = useCallback(() => { api<unknown[]>('/rest/v1/shifts?closed_at=is.null&select=id&limit=1').then((r) => setNoShift(Array.isArray(r) && r.length === 0)).catch(() => {}); }, []);
+  useEffect(checkShift, [checkShift]);
   const load = useCallback(() => { loadSales().then(setSales).catch((e) => toast('تعذر تحميل المبيعات: ' + e.message, true)); }, [toast]);
   useEffect(load, [load]);
   const total = cartTotal(cart), dsum = discountOf(total, disc, parseInt(dv, 10) || 0);
@@ -39,7 +43,7 @@ export function QuickSaleTab() {
       tt.push(['الإجمالي', snapTotal - snapDisc + ' جنيه', 'total']);
       setRc({ place: kind === 'table' ? 'ترابيزة ' + table : 'تيك أواي', customerName: snapName || undefined, meta: [['الوقت', stamp()]], lines: snap.map((l) => [l.qty + ' × ' + l.name, l.qty * l.price + ' جنيه']), totals: tt });
       setCart([]); setName(''); setDv(''); setNote(''); setTable(null); setReset((x) => x + 1); load();
-    } catch (e: any) { toast('فشل: ' + e.message, true); }
+    } catch (e: any) { if (/no open shift/i.test(String(e.message))) setNoShift(true); else toast('فشل: ' + e.message, true); }
     setBusy(false);
   };
   const addCustom = () => {
@@ -76,6 +80,7 @@ export function QuickSaleTab() {
           <input className="m-in" maxLength={120} placeholder="ملاحظة" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <button className="btn" disabled={busy || !can('sale')} onClick={submit}>تأكيد البيع</button>
+        {noShift && <div className="noshift" role="alert">افتح وردية الأول <button className="btn small ghost" style={{ width: 'auto' }} onClick={checkShift}>تحديث</button></div>}
         <div className="row">
           <input className="m-in" maxLength={60} placeholder="صنف خارج المنيو (الاسم)" value={cn} onChange={(e) => setCn(e.target.value)} />
           <input className="price-in" inputMode="numeric" placeholder="السعر" value={cp} onChange={(e) => setCp(e.target.value)} />

@@ -55,7 +55,7 @@ export function AdminShell() {
   const tabs = TABS.filter((t) => role === 'admin' || !t.admin);
   const cur = TABS.find((t) => t.id === tab)!;
   return (
-    <BusyProvider tab={tab}>
+    <BusyProvider tab={tab} enabled={view === 'app'}>
       <header className="adm-head"><div className="adm-brand"><h1>EVO <small>ADMIN (نسخة تجريبية)</small></h1></div>{view === 'app' && <BusyBadge />}{view === 'app' && <button className="btn ghost" onClick={out}>خروج</button>}</header>
       <main>
         {!isConfigured() && <section className="card"><h2>الإعداد ناقص</h2><p>NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY مش متظبطين (شوف .env.example).</p></section>}
