@@ -1,4 +1,5 @@
 'use client';
+import { Modal } from '@/shared/ui/Modal';
 import { createPortal } from 'react-dom';
 import { useState } from 'react';
 import type { AppConfig } from '@/features/settings';
@@ -65,12 +66,12 @@ export function ReceiptModal({ data, cfg, onClose }: { data: ReceiptData; cfg: A
   };
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <div className="bill-ov"><div className="bill-box receipt-box">
+    <Modal onClose={onClose} className="receipt-box">
       <ReceiptPaper data={data} cfg={cfg} />
       {cfg.receipt.wa_on !== false && <WhatsAppBill data={data} cfg={cfg} />}
       <button className="btn" onClick={print}>{T('اطبع الإيصال')}</button>
       <button className="btn ghost" onClick={onClose}>{T('تم')}</button>
-    </div></div>,
+    </Modal>,
     document.body,
   );
 }

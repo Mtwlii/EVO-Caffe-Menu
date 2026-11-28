@@ -1,6 +1,6 @@
 'use client';
 import { nameLabel } from '@/features/menu/lib/dbMenu';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { currency } from '@/shared/lib/format';
 import { placeLabel, validatePlace } from '../lib/place';
 import { count, sendOrder, total, whatsappUrl } from '../services/sendOrder';
@@ -32,6 +32,7 @@ function Stepper({ q, onMinus, onPlus }: { q: number; onMinus: () => void; onPlu
 export function CartSheet({ api, view, setView, toast }: { api: CartApi; view: SheetView; setView: (v: SheetView) => void; toast: (t: string) => void }) {
   const { cart, info, setInfo, add, setNote, clear } = api;
   const close = () => setView({ v: 'none' });
+  useEffect(() => { if (view.v === 'none') return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); });
   const [p, setP] = useState<number | null>(null);
   const [q, setQ] = useState(1);
   const [note, setDetailNote] = useState('');

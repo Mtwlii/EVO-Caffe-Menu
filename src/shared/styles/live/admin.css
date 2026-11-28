@@ -246,3 +246,19 @@ textarea{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:var(
 .cards-grid>.room{margin:0;min-width:0}
 @media (min-width:640px){.cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:960px){.cards-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* fixed card size (tablet/laptop/desktop): idle and open cards are the same size; an open card scrolls inside, the finish button stays pinned at its bottom.
+   Phones keep natural height in one column. Change --card-h to resize. */
+:root{--card-h:620px}
+@media (min-width:640px){
+  .cards-grid{grid-auto-rows:var(--card-h)}
+  .cards-grid>.room{height:var(--card-h);overflow-y:auto;overscroll-behavior:contain}
+  .cards-grid>.room .r-start{margin-top:auto}
+  .cards-grid>.room .r-close{position:sticky;bottom:-16px;z-index:2;box-shadow:0 -10px 14px -6px var(--a-surface)}
+}
+
+/* overlays: the box scrolls inside the screen, the close button stays on top */
+.bill-box{position:relative;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
+.bill-box .modal-x{position:sticky;top:0;float:inline-end;z-index:5;width:40px;height:40px;margin:-8px -8px 0 0;padding:0;border-radius:50%;border:1px solid var(--a-line2);background:var(--a-surface);color:inherit;font-size:24px;line-height:1;cursor:pointer}
+[dir="rtl"] .bill-box .modal-x{margin:-8px 0 0 -8px}
+@media print{.bill-box .modal-x{display:none!important}}

@@ -5,13 +5,14 @@ import { auditText, AUDIT_AR } from '../lib/audit';
 import { loadAudit, type AuditRow } from '../services/shifts';
 import { locale } from '@/shared/lib/format';
 import { T } from '@/shared/i18n';
+import { Modal } from '@/shared/ui/Modal';
 
 export function AuditModal({ onClose }: { onClose: () => void }) {
   const { tierLabel, toast } = useAdmin();
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   useEffect(() => { loadAudit().then(setRows).catch((e) => { toast(T('فشل تحميل السجل: ') + e.message, true); onClose(); }); }, [toast, onClose]);
   return (
-    <div className="bill-ov"><div className="bill-box audit-box">
+    <Modal onClose={onClose} className="audit-box">
       <h3>{T('سجل العمليات')}</h3>
       {rows && !rows.length && <div className="muted">{T('مفيش عمليات متسجلة')}</div>}
       {(rows || []).map((a, i) => (
@@ -21,6 +22,6 @@ export function AuditModal({ onClose }: { onClose: () => void }) {
           <span className="a-d">{auditText(a, tierLabel) + (a.actor && a.actor !== 'system' ? ' · ' + a.actor.split('@')[0] : '')}</span>
         </div>))}
       <button className="btn" onClick={onClose}>{T('تم')}</button>
-    </div></div>
+    </Modal>
   );
 }
