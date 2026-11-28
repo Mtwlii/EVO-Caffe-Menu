@@ -1,6 +1,6 @@
 import type { BillLine } from '@/features/receipts';
-import { currency } from '@/shared/lib/format';
-import { T } from '@/shared/i18n';
+import { currencyV } from '@/shared/lib/format';
+import { TV } from '@/shared/i18n';
 
 export interface ShiftReport {
   sessions: number; time_amount: number; items_amount: number; discount_amount: number; service_amount: number; total: number;
@@ -12,22 +12,22 @@ export interface ShiftReport {
 /** Lines of the shift closing report, same content/order as live showShiftReport. */
 export function shiftReportLines(rep: ShiftReport, tierLabel: (c: number) => string): BillLine[] {
   const lines: BillLine[] = [
-    [T('جلسات متقفلة'), String(rep.sessions)], [T('وقت البلايستيشن'), rep.time_amount + ' ' + currency()], [T('المشروبات والأصناف'), rep.items_amount + ' ' + currency()],
-    [T('الخصومات'), '− ' + rep.discount_amount + ' ' + currency()], [T('الخدمة'), '+ ' + rep.service_amount + ' ' + currency()], [T('إجمالي فواتير الوردية'), rep.total + ' ' + currency(), 'total'],
-    [T('مقدمات استلمتها الوردية'), (rep.deposits_received || 0) + ' ' + currency()], [T('باقي الفواتير المتقفلة'), (rep.collected_at_close != null ? rep.collected_at_close : rep.total) + ' ' + currency()],
+    [TV('جلسات متقفلة'), String(rep.sessions)], [TV('وقت البلايستيشن'), rep.time_amount + ' ' + currencyV()], [TV('المشروبات والأصناف'), rep.items_amount + ' ' + currencyV()],
+    [TV('الخصومات'), '− ' + rep.discount_amount + ' ' + currencyV()], [TV('الخدمة'), '+ ' + rep.service_amount + ' ' + currencyV()], [TV('إجمالي فواتير الوردية'), rep.total + ' ' + currencyV(), 'total'],
+    [TV('مقدمات استلمتها الوردية'), (rep.deposits_received || 0) + ' ' + currencyV()], [TV('باقي الفواتير المتقفلة'), (rep.collected_at_close != null ? rep.collected_at_close : rep.total) + ' ' + currencyV()],
   ];
-  (rep.stock_counts || []).forEach((c, i) => { if (!i) lines.push([T('جرد المخزون (المتوقع / الفعلي):'), '', 'sub']); lines.push([c.item, c.expected + ' / ' + c.actual + ' ' + c.unit + (Number(c.diff) ? T(' · فرق ') + c.diff : T(' · مظبوط'))]); });
-  if (rep.sales_count) lines.push([T('مبيعات بدون غرف (') + rep.sales_count + ')', '+ ' + rep.sales_total + ' ' + currency()]);
+  (rep.stock_counts || []).forEach((c, i) => { if (!i) lines.push([TV('جرد المخزون (المتوقع / الفعلي):'), '', 'sub']); lines.push([c.item, c.expected + ' / ' + c.actual + ' ' + c.unit + (Number(c.diff) ? TV(' · فرق ') + c.diff : TV(' · مظبوط'))]); });
+  if (rep.sales_count) lines.push([TV('مبيعات بدون غرف (') + rep.sales_count + ')', '+ ' + rep.sales_total + ' ' + currencyV()]);
   if (rep.other_income) {
-    lines.push([T('إيرادات تانية'), '+ ' + rep.other_income + ' ' + currency()]);
-    (rep.income_list || []).forEach((x, i) => { if (!i) lines.push([T('تفاصيل الإيرادات التانية:'), '', 'sub']); lines.push([(x.category ? '[' + x.category + '] ' : '') + x.note + ' · ' + String(x.by || '').split('@')[0], '+ ' + x.amount + ' ' + currency()]); });
+    lines.push([TV('إيرادات تانية'), '+ ' + rep.other_income + ' ' + currencyV()]);
+    (rep.income_list || []).forEach((x, i) => { if (!i) lines.push([TV('تفاصيل الإيرادات التانية:'), '', 'sub']); lines.push([(x.category ? '[' + x.category + '] ' : '') + x.note + ' · ' + String(x.by || '').split('@')[0], '+ ' + x.amount + ' ' + currencyV()]); });
   }
   if (rep.expenses != null) {
-    lines.push([T('مصروفات الوردية'), '− ' + rep.expenses + ' ' + currency()]);
-    (rep.expenses_list || []).forEach((x, i) => { if (!i) lines.push([T('تفاصيل المصروفات:'), '', 'sub']); lines.push([(x.category ? '[' + x.category + '] ' : '') + x.reason + ' · ' + String(x.by || '').split('@')[0], '− ' + x.amount + ' ' + currency()]); });
-    lines.push([T('النقدية المتوقعة في الدرج'), rep.expected_cash + ' ' + currency(), 'total']);
+    lines.push([TV('مصروفات الوردية'), '− ' + rep.expenses + ' ' + currencyV()]);
+    (rep.expenses_list || []).forEach((x, i) => { if (!i) lines.push([TV('تفاصيل المصروفات:'), '', 'sub']); lines.push([(x.category ? '[' + x.category + '] ' : '') + x.reason + ' · ' + String(x.by || '').split('@')[0], '− ' + x.amount + ' ' + currencyV()]); });
+    lines.push([TV('النقدية المتوقعة في الدرج'), rep.expected_cash + ' ' + currencyV(), 'total']);
   }
-  if (rep.carried_in && rep.carried_in.count) lines.push([T('جلسات جاية من وردية قبلها وخلصت هنا (') + rep.carried_in.count + ')', rep.carried_in.total + ' ' + currency() + T(' (محسوبة في إجمالي الفواتير)')]);
-  (rep.handed_over || []).forEach((h, i) => { if (!i) lines.push([T('جلسات اتنقلت للوردية الجاية (مش داخلة في الإجمالي):'), '', 'sub']); lines.push([h.room + ' · ' + h.minutes + T(' دقيقة · ') + tierLabel(h.controllers || 2) + (h.paused ? T(' · متوقفة') : ''), T('متراكم ') + h.subtotal + ' ' + currency() + (h.deposit ? T(' · مقدم ') + h.deposit : '')]); });
+  if (rep.carried_in && rep.carried_in.count) lines.push([TV('جلسات جاية من وردية قبلها وخلصت هنا (') + rep.carried_in.count + ')', rep.carried_in.total + ' ' + currencyV() + TV(' (محسوبة في إجمالي الفواتير)')]);
+  (rep.handed_over || []).forEach((h, i) => { if (!i) lines.push([TV('جلسات اتنقلت للوردية الجاية (مش داخلة في الإجمالي):'), '', 'sub']); lines.push([h.room + ' · ' + h.minutes + TV(' دقيقة · ') + tierLabel(h.controllers || 2) + (h.paused ? TV(' · متوقفة') : ''), TV('متراكم ') + h.subtotal + ' ' + currencyV() + (h.deposit ? TV(' · مقدم ') + h.deposit : '')]); });
   return lines;
 }

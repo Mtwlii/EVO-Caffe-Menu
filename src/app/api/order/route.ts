@@ -1,3 +1,4 @@
+import { translate, isLang, type Lang } from '@/shared/i18n';
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cleanOrder, clientKey, createLimiter, MAX_BODY, s } from '@/features/telegram-orders';
@@ -23,22 +24,23 @@ export async function POST(req: Request) {
   if (raw.length > MAX_BODY) return fail(413, 'size');
   let b: any; try { b = JSON.parse(raw); } catch { return fail(400, 'json'); }
   if (b && b.hp) return NextResponse.json({ ok: true }); // honeypot
-  const o = cleanOrder(b);
-  if (typeof o === 'string') return fail(400, o);
+  if (typeof cleanOrder(b) === 'string') return fail(400, cleanOrder(b) as string);
 
   const SUPA_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
   const SUPA_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
   const rpc = (name: string, body: unknown) => fetch(SUPA_URL + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SUPA_KEY, authorization: 'Bearer ' + SUPA_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-  let brandName = 'المنيو', cur = DEFAULT_CURRENCY;
+  let brandName = 'Cafe', cur = DEFAULT_CURRENCY, lang: Lang = 'ar';
   if (SUPA_URL && SUPA_KEY) {
     try {
       const cr = await fetch(SUPA_URL + '/rest/v1/app_settings?key=eq.config&select=value', { headers: { apikey: SUPA_KEY, authorization: 'Bearer ' + SUPA_KEY } });
       const cj = cr.ok ? await cr.json() : [];
-      if (cj[0]?.value) { brandName = s(cj[0].value.brand?.name, 40) || brandName; cur = s(cj[0].value.currency, 12) || cur; }
+      if (cj[0]?.value) { brandName = s(cj[0].value.brand?.name, 40) || brandName; cur = s(cj[0].value.currency, 12) || cur; const v = cj[0].value; lang = isLang(v.tg_lang) ? v.tg_lang : isLang(v.lang) ? v.lang : 'ar'; }
     } catch {}
   }
 
+  const o = cleanOrder(b, lang) as Exclude<ReturnType<typeof cleanOrder>, string>; // built again now that the Telegram language is known
+  const place = o.type === 'غرفة' ? translate(lang, 'غرفة') : translate(lang, 'طاولة');
   let tracked = false;
   if (o.id && SUPA_URL && SUPA_KEY) {
     try {
@@ -59,20 +61,20 @@ export async function POST(req: Request) {
              : { p_num: o.num, p_order_id: o.id, p_secret: secret, p_items: items });
       const j: any = r.ok ? await r.json().catch(() => null) : null;
       if (j?.attached) placed = room
-        ? '✅ اتضاف على غرفة ' + o.num + (j.opened ? ' (الجلسة اتفتحت)' : '')
-        : '✅ اتضاف على ترابيزة ' + o.num + (j.opened ? ' (اتفتحت)' : '');
+        ? translate(lang, '✅ اتضاف على غرفة ') + o.num + (j.opened ? translate(lang, ' (الجلسة اتفتحت)') : '')
+        : translate(lang, '✅ اتضاف على ترابيزة ') + o.num + (j.opened ? translate(lang, ' (اتفتحت)') : '');
     } catch {}
   }
 
-  const text = ['🧾 طلب جديد من ' + brandName, o.type + ' رقم: ' + o.num];
-  if (o.who) text.push('الاسم: ' + o.who);
-  text.push('', o.lines.join('\n'), '', 'الإجمالي: ' + o.total + ' ' + cur);
-  if (o.note) text.push('ملاحظات: ' + o.note);
+  const text = [translate(lang, '🧾 طلب جديد من ') + brandName, translate(lang, '{0} رقم: {1}', place, o.num)];
+  if (o.who) text.push(translate(lang, 'الاسم: {0}', o.who));
+  text.push('', o.lines.join('\n'), '', translate(lang, 'الإجمالي: {0} {1}', o.total, cur));
+  if (o.note) text.push(translate(lang, 'ملاحظات: {0}', o.note));
   if (placed) text.push('', placed);
 
   const msg: Record<string, unknown> = { chat_id: chat, text: text.join('\n') };
   if (tracked) msg.reply_markup = { inline_keyboard: [[
-    { text: 'مقبول', callback_data: `s:${o.id}:${o.key}:a` }, { text: 'بيتحضّر', callback_data: `s:${o.id}:${o.key}:p` }, { text: 'جاهز ✅', callback_data: `s:${o.id}:${o.key}:r` }]] };
+    { text: translate(lang, 'مقبول'), callback_data: `s:${o.id}:${o.key}:a` }, { text: translate(lang, 'بيتحضّر'), callback_data: `s:${o.id}:${o.key}:p` }, { text: translate(lang, 'جاهز ✅'), callback_data: `s:${o.id}:${o.key}:r` }]] };
   const post = (id: unknown) => fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...msg, chat_id: id }) });
   try {
     let r = await post(chat); let j: any = await r.json().catch(() => ({}));

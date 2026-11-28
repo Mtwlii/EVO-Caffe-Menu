@@ -29,3 +29,8 @@ test('statusLine falls back to the raw status', () => {
   assert.equal(statusLine('accepted'), 'الحالة: مقبول');
   assert.equal(statusLine('weird'), 'الحالة: weird');
 });
+
+test('withStatusLine replaces a status line written in the other language', () => {
+  assert.equal(withStatusLine('order\n\nالحالة: مقبول', 'ready', 'en'), 'order\n\nStatus: Ready ✅');
+  assert.equal(withStatusLine('order\n\nStatus: Accepted', 'ready', 'ar'), 'order\n\nالحالة: جاهز ✅');
+});

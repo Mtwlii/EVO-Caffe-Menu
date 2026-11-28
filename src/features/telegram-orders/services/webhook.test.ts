@@ -5,16 +5,17 @@ import { handleTelegramUpdate } from './webhook';
 const ID = '3f1c9a52-6a4e-4d7b-9a51-1f2e3d4c5b6a', KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90', SECRET = 's3cret';
 const ENV = { TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_WEBHOOK_SECRET: SECRET, TELEGRAM_CHAT_ID: '-1001', NEXT_PUBLIC_SUPABASE_URL: 'https://test.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' };
 
-function setup(rpcAnswer: unknown) {
+function setup(rpcAnswer: unknown, cfgAnswer: unknown = []) {
   const saved = { ...process.env };
   Object.assign(process.env, ENV);
   const calls: { url: string; body: any }[] = [];
   const orig = globalThis.fetch;
   globalThis.fetch = (async (url: any, init?: any) => {
     calls.push({ url: String(url), body: init && init.body ? JSON.parse(String(init.body)) : null });
+    if (/app_settings/.test(String(url))) return new Response(JSON.stringify(cfgAnswer), { status: 200 });
     return new Response(JSON.stringify(rpcAnswer), { status: 200 });
   }) as typeof fetch;
-  return { calls, restore: () => { globalThis.fetch = orig; process.env = saved; } };
+  return { get calls() { return calls.filter((c) => !/app_settings/.test(c.url)); }, all: calls, restore: () => { globalThis.fetch = orig; process.env = saved; } };
 }
 
 const update = (data: string) => JSON.stringify({ update_id: 7, callback_query: { id: 'cb1', data, from: { id: 9 }, message: { message_id: 42, chat: { id: -1001 }, text: '🧾 طلب جديد من EVO\n\nالإجمالي: 120 جنيه', reply_markup: { inline_keyboard: [[{ text: 'جاهز ✅', callback_data: 'x' }]] } } } });
@@ -106,4 +107,14 @@ test('a tap from a message in another chat sets the status but never edits that 
 test('a wrong secret of the same length is refused', async () => {
   const s = setup(true);
   try { const r = await post(update('s:' + ID + ':' + KEY + ':r'), { 'x-telegram-bot-api-secret-token': 's3cres' }); assert.equal(r.status, 401); assert.equal(s.calls.length, 0); } finally { s.restore(); }
+});
+
+test('the Telegram language setting decides the status text (English) and Arabic stays the default', async () => {
+  const s = setup(true, [{ value: { lang: 'ar', tg_lang: 'en' } }]);
+  try {
+    const r = await post(update('s:' + ID + ':' + KEY + ':r'));
+    assert.equal(r.status, 200);
+    assert.equal(s.calls[1].body.text, 'Status: Ready ✅');
+    assert.match(s.calls[2].body.text, /الإجمالي: 120 جنيه\n\nStatus: Ready ✅$/);
+  } finally { s.restore(); }
 });

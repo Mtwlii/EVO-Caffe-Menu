@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { parseStatusCallback, statusLine, withStatusLine } from '../lib/callback';
+import { fetchTgLang } from '@/shared/lib/serverConfig';
+import { translate } from '@/shared/i18n';
 
 /** Constant-time compare so the secret cannot be guessed byte by byte. */
 const sameSecret = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -37,7 +39,7 @@ export async function handleTelegramUpdate(req: Request): Promise<Response> {
   const tg = (method: string, payload: unknown) =>
     fetch('https://api.telegram.org/bot' + token + '/' + method, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => null);
 
-  let done = false;
+  let done = false; const lang = await fetchTgLang(SUPA_URL, SUPA_KEY);
   try {
     const r = await fetch(SUPA_URL + '/rest/v1/rpc/set_order_status', {
       method: 'POST',
@@ -47,14 +49,14 @@ export async function handleTelegramUpdate(req: Request): Promise<Response> {
     done = r.ok && (await r.json().catch(() => false)) === true;
   } catch { done = false; }
 
-  await tg('answerCallbackQuery', { callback_query_id: cq.id, text: done ? statusLine(cb.status) : 'الطلب ده مش متعرف عليه', show_alert: !done });
+  await tg('answerCallbackQuery', { callback_query_id: cq.id, text: done ? statusLine(cb.status, lang) : translate(lang, 'الطلب ده مش متعرف عليه'), show_alert: !done });
   // only touch messages in OUR group (a forged or forwarded update must not make the bot edit other chats)
   const ours = String(process.env.TELEGRAM_CHAT_ID || '');
   if (done && cq.message && ours && String(cq.message.chat?.id) === ours) {
     await tg('editMessageText', {
       chat_id: cq.message.chat && cq.message.chat.id,
       message_id: cq.message.message_id,
-      text: withStatusLine(String(cq.message.text || ''), cb.status),
+      text: withStatusLine(String(cq.message.text || ''), cb.status, lang),
       reply_markup: cq.message.reply_markup,
     });
   }

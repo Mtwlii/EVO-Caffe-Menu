@@ -1,4 +1,4 @@
-import { T } from '@/shared/i18n';
+import { TV } from '@/shared/i18n';
 export interface RRoom { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; closed_by?: string | null; clients?: number | null; client_name?: string | null; cancelled?: boolean; cancel_reason?: string | null }
 export interface RSale { id: number; at: string; kind: 'takeaway' | 'table' | 'order'; label: string; customer_name?: string | null; total: number; actor?: string | null; voided_at?: string | null; void_reason?: string | null }
 export interface RTab { id: string; table_no: number; opened_at: string; closed_at?: string | null; opened_by?: string | null; closed_by?: string | null; sale_id?: number | null; cancelled?: boolean; cancel_reason?: string | null; total?: number }
@@ -34,20 +34,20 @@ export const saleOpen = (s: RSale, tabBySale: Map<number, RTab>) => tabBySale.ge
 export function buildReport(d: RawData, f: Filters): Report {
   const tabBySale = new Map<number, RTab>(); d.tabs.forEach((x) => { if (x.sale_id) tabBySale.set(x.sale_id, x); });
   const roomLines: RoomLine[] = f.scope === 'ps' ? d.rooms.filter((r) => r.ended_at && !r.cancelled && typeOk(r.room_type, f) && staffOk(r.closed_by, f) && within(t(f.basis === 'open' ? r.started_at : r.ended_at), f))
-    .map((r) => ({ id: r.id, name: d.roomNames[r.room_id] || T('غرفة ') + r.room_id, type: r.room_type || '', start: r.started_at, end: r.ended_at, minutes: Math.max(0, Math.round((t(r.ended_at) - t(r.started_at)) / 60000)), amount: r.amount || 0, staff: r.closed_by || '', clients: r.clients || 1, customer: r.client_name || '' }))
+    .map((r) => ({ id: r.id, name: d.roomNames[r.room_id] || TV('غرفة ') + r.room_id, type: r.room_type || '', start: r.started_at, end: r.ended_at, minutes: Math.max(0, Math.round((t(r.ended_at) - t(r.started_at)) / 60000)), amount: r.amount || 0, staff: r.closed_by || '', clients: r.clients || 1, customer: r.client_name || '' }))
     .sort((a, b) => (a.end! < b.end! ? -1 : 1)) : [];
   const all = f.scope === 'cafe' ? d.sales.filter((s) => staffOk(s.actor, f) && within(t(f.basis === 'open' ? saleOpen(s, tabBySale) : s.at), f)) : [];
-  const saleLines: SaleLine[] = all.map((s) => ({ id: s.id, at: s.at, open: saleOpen(s, tabBySale), place: s.kind === 'order' ? T('طلب تطبيق') : s.kind === 'table' ? T('ترابيزة ') + s.label : T('تيك أواي'), customer: s.customer_name || '', amount: s.total, staff: s.actor || '', voided: !!s.voided_at, reason: s.void_reason || '' }))
+  const saleLines: SaleLine[] = all.map((s) => ({ id: s.id, at: s.at, open: saleOpen(s, tabBySale), place: s.kind === 'order' ? TV('طلب تطبيق') : s.kind === 'table' ? TV('ترابيزة ') + s.label : TV('تيك أواي'), customer: s.customer_name || '', amount: s.total, staff: s.actor || '', voided: !!s.voided_at, reason: s.void_reason || '' }))
     .sort((a, b) => (a.at < b.at ? -1 : 1));
   const temp: TempLine[] = [];
   if (f.temp) {
     if (f.scope === 'cafe') d.tabs.forEach((x) => {
-      if (!x.closed_at && staffOk(x.opened_by, f) && within(t(x.opened_at), f)) temp.push({ kind: 'tab', place: T('ترابيزة ') + x.table_no, since: x.opened_at, staff: x.opened_by || '', amount: x.total ?? 0, reason: '' });
-      if (x.cancelled && x.closed_at && staffOk(x.closed_by, f) && within(t(x.closed_at), f)) temp.push({ kind: 'cancelled', place: T('ترابيزة ') + x.table_no, since: x.closed_at, staff: x.closed_by || '', amount: x.total ?? 0, reason: x.cancel_reason || '' });
+      if (!x.closed_at && staffOk(x.opened_by, f) && within(t(x.opened_at), f)) temp.push({ kind: 'tab', place: TV('ترابيزة ') + x.table_no, since: x.opened_at, staff: x.opened_by || '', amount: x.total ?? 0, reason: '' });
+      if (x.cancelled && x.closed_at && staffOk(x.closed_by, f) && within(t(x.closed_at), f)) temp.push({ kind: 'cancelled', place: TV('ترابيزة ') + x.table_no, since: x.closed_at, staff: x.closed_by || '', amount: x.total ?? 0, reason: x.cancel_reason || '' });
     });
     else {
-      d.rooms.forEach((r) => { if (r.cancelled && r.ended_at && typeOk(r.room_type, f) && staffOk(r.closed_by, f) && within(t(r.ended_at), f)) temp.push({ kind: 'cancelled', place: d.roomNames[r.room_id] || T('غرفة ') + r.room_id, since: r.ended_at, staff: r.closed_by || '', amount: null, reason: r.cancel_reason || '' }); });
-      d.openRooms.forEach((r) => { if (typeOk(r.room_type, f) && !f.staff && within(t(r.started_at), f)) temp.push({ kind: 'room', place: d.roomNames[r.room_id] || T('غرفة ') + r.room_id, since: r.started_at, staff: '', amount: null, reason: '' }); });
+      d.rooms.forEach((r) => { if (r.cancelled && r.ended_at && typeOk(r.room_type, f) && staffOk(r.closed_by, f) && within(t(r.ended_at), f)) temp.push({ kind: 'cancelled', place: d.roomNames[r.room_id] || TV('غرفة ') + r.room_id, since: r.ended_at, staff: r.closed_by || '', amount: null, reason: r.cancel_reason || '' }); });
+      d.openRooms.forEach((r) => { if (typeOk(r.room_type, f) && !f.staff && within(t(r.started_at), f)) temp.push({ kind: 'room', place: d.roomNames[r.room_id] || TV('غرفة ') + r.room_id, since: r.started_at, staff: '', amount: null, reason: '' }); });
     }
     temp.sort((a, b) => (a.since < b.since ? -1 : 1));
   }

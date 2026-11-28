@@ -13,11 +13,11 @@ import '@/shared/styles/live/footer.css';
 import '@/shared/styles/live/contact.css';
 import '@/shared/styles/live/cart.css';
 import '@/shared/styles/live/print.css';
-import { T } from '@/shared/i18n';
+import { translate } from '@/shared/i18n';
 
 export async function generateMetadata(): Promise<Metadata> {
   const b = await getServerBrand();
-  return { title: b.name + ' — Menu', description: b.name + T(' — القائمة الكاملة'), robots: { index: false, follow: false }, icons: { icon: '/favicon.svg' } };
+  return { title: b.name + ' — Menu', description: b.name + translate(b.lang, ' — القائمة الكاملة'), robots: { index: false, follow: false }, icons: { icon: '/favicon.svg' } };
 }
 export const viewport: Viewport = { themeColor: '#17100b', width: 'device-width', initialScale: 1 };
 
