@@ -6,14 +6,16 @@ import { useQueue } from '@/features/offline-queue';
 import { addRoom, loadRooms, type RoomsData } from '../services/rooms';
 import { RatesEditor } from './RatesEditor';
 import { RoomCard } from './RoomCard';
+import { CloseBill, type ClosedBill } from './CloseBill';
 import { locale } from '@/shared/lib/format';
 import { T } from '@/shared/i18n';
 
 export function RoomsTab() {
-  const { toast, typeIds, typeLabel } = useAdmin();
+  const { cfg, toast, typeIds, typeLabel } = useAdmin();
   const [d, setD] = useState<RoomsData | null>(null);
   const { items: queued } = useQueue();
   const [only, setOnly] = useState('');
+  const [doneBill, setDoneBill] = useState<ClosedBill | null>(null);
   const [n, setN] = useState({ name: '', code: '', type: typeIds[0] });
   const reload = useCallback(() => { loadRooms().then(setD).catch((e) => toast(T('فشل تحميل الغرف: ') + (e.offline ? T('مفيش نت') : e.message), true)); }, [toast]);
   useEffect(reload, [reload]);
@@ -38,7 +40,7 @@ export function RoomsTab() {
         })}
       </div>
       <div className="cards-grid">
-      {d.rooms.filter((r) => !only || (r.room_type || typeIds[0]) === only).map((r) => <RoomCard key={r.id + ':' + (open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={open.find((x) => x.room_id === r.id)} today={d.today?.[r.id] || 0} freeRooms={d.rooms.filter((x) => x.id !== r.id && !open.some((o) => o.room_id === x.id))} names={Object.fromEntries(d.rooms.map((x) => [x.id, x.name]))} segs={d.segs} items={d.items} rates={d.rates} reload={reload} />)}
+      {d.rooms.filter((r) => !only || (r.room_type || typeIds[0]) === only).map((r) => <RoomCard key={r.id + ':' + (open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={open.find((x) => x.room_id === r.id)} today={d.today?.[r.id] || 0} freeRooms={d.rooms.filter((x) => x.id !== r.id && !open.some((o) => o.room_id === x.id))} names={Object.fromEntries(d.rooms.map((x) => [x.id, x.name]))} segs={d.segs} items={d.items} rates={d.rates} reload={reload} onClosed={setDoneBill} />)}
       <div className="room adm-only">
         <div className="r-title">{T('ضيف غرفة جديدة')}</div>
         <div className="r-add">
@@ -49,6 +51,7 @@ export function RoomsTab() {
         </div>
       </div>
       </div>
+      {doneBill && <CloseBill data={doneBill} cfg={cfg} onDone={() => setDoneBill(null)} />}
     </div>
   );
 }

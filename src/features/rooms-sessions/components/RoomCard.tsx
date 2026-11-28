@@ -8,6 +8,7 @@ import { digits, fmtDur, needsControllerConfirm, rkey, sessionTotals, type AdjKi
 import { timeBreakdown, timeReceiptLines } from '../lib/receipt';
 import * as svc from '../services/rooms';
 import type { CloseReport, Room, RoomSession } from '../services/rooms';
+import type { ClosedBill } from './CloseBill';
 import { currency, currencyV } from '@/shared/lib/format';
 import { T, TV } from '@/shared/i18n';
 
@@ -18,7 +19,7 @@ function Adj({ label, kind, val, setKind, setVal, disabled }: { label: string; k
   </>);
 }
 
-export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, segs, items, rates, reload }: { room: Room; ses?: RoomSession; today?: number; freeRooms?: Room[]; names?: Record<number, string>; segs: Segment[]; items: SessionItem[]; rates: Rates; reload: () => void }) {
+export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, segs, items, rates, reload, onClosed }: { room: Room; ses?: RoomSession; today?: number; freeRooms?: Room[]; names?: Record<number, string>; segs: Segment[]; items: SessionItem[]; rates: Rates; reload: () => void; onClosed: (c: ClosedBill) => void }) {
   const { role, can, typeIds, typeLabel, tierLabel, tierLabelV, toast, cfg } = useAdmin();
   const type = room.room_type || typeIds[0];
   const sSegs = useMemo(() => (ses ? segs.filter((g) => g.session_id === ses.id) : []), [segs, ses]);
@@ -40,8 +41,6 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
   const [preview, setPreview] = useState<ReceiptData | null>(null);
   const [cancelWhy, setCancelWhy] = useState<string | null>(null);
   const [voidFor, setVoidFor] = useState<number | null>(null); const [why, setWhy] = useState('');
-  const [bill, setBill] = useState<{ rep: CloseReport; receipt: ReceiptData } | null>(null);
-  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const run = async (f: () => Promise<unknown>, ok: string, fail: string) => { setBusy(true); try { const r = await f(); if (isQueued(r)) toast(T('أوفلاين: اتحفظ وهيتسجّل لما النت يرجع'), true); else if (ok) toast(ok); reload(); } catch (e: any) { toast(fail + ': ' + (e.offline ? T('محتاج نت') : e.message), true); } setBusy(false); };
   const gate = (p: string) => ({ disabled: busy || !can(p), title: can(p) ? undefined : T('الأدمن قفل الصلاحية دي') });
 
@@ -81,18 +80,13 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
       if (rep.service_amount) tt.push([TV('الخدمة'), '+ ' + rep.service_amount + ' ' + currencyV()]);
       tt.push([TV('الإجمالي'), rep.total + ' ' + currencyV(), 'total']);
       if (rep.deposit) { tt.push([TV('مدفوع مقدم'), '− ' + rep.deposit + ' ' + currencyV()]); tt.push(rep.remaining < 0 ? [TV('مستحق للعميل (استرداد)'), Math.abs(rep.remaining) + ' ' + currencyV(), 'total'] : [TV('الباقي'), rep.remaining + ' ' + currencyV(), 'total']); }
-      setBill({ rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [[TV('من'), stamp(startedAt)], [TV('إلى'), stamp(new Date(endAt))], ...(ses.client_name ? [[TV('العميل'), ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [[TV('عدد العملاء'), String(ses.clients)] as [string, string]] : []), ...(rcSegs.some((g) => g.vip) ? [[TV('النوع'), 'VIP'] as [string, string]] : [])], lines, totals: tt } });
+      // The finished-session bill is held by the rooms board, not by this card: closing reloads the board, which re-mounts this card (new key), so card state would be lost and no receipt would show.
+      onClosed({ title: room.name, rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [[TV('من'), stamp(startedAt)], [TV('إلى'), stamp(new Date(endAt))], ...(ses.client_name ? [[TV('العميل'), ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [[TV('عدد العملاء'), String(ses.clients)] as [string, string]] : []), ...(rcSegs.some((g) => g.vip) ? [[TV('النوع'), 'VIP'] as [string, string]] : [])], lines, totals: tt } });
       reload();
     } catch (e: any) { toast(T('فشل الإنهاء: ') + e.message, true); }
     setBusy(false);
   };
 
-  const billLines = (rep: CloseReport) => [
-    [T('الوقت (') + rep.minutes + T(' دقيقة)'), rep.time_amount + ' ' + currency()], [T('المشروبات والأصناف'), rep.items_amount + ' ' + currency()],
-    ...(rep.discount_amount ? [[T('خصم على وقت الجهاز'), '− ' + rep.discount_amount + ' ' + currency()]] : []), ...(rep.service_amount ? [[T('الخدمة'), '+ ' + rep.service_amount + ' ' + currency()]] : []),
-    [T('الإجمالي'), rep.total + ' ' + currency(), 'total'],
-    ...(rep.deposit ? [[T('مدفوع مقدم'), '− ' + rep.deposit + ' ' + currency()], rep.remaining < 0 ? [T('مستحق للعميل (استرداد)'), Math.abs(rep.remaining) + ' ' + currency(), 'total'] : [T('الباقي المطلوب'), rep.remaining + ' ' + currency(), 'total']] : []),
-  ] as [string, string, ('total' | 'sub')?][];
 
   return (
     <div className={'room' + (isVip ? ' is-vip' : '')}>
@@ -177,7 +171,7 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
             <button className="btn small" disabled={busy || moving || !moveTo} onClick={() => { setMoving(true); run(() => svc.moveSession(ses.id, moveTo!), T('الجلسة اتنقلت لـ ') + (names[moveTo!] || ''), T('فشل النقل')).finally(() => { setMoving(false); setMoveTo(null); }); }}>{T('تأكيد النقل')}</button>
             <button className="btn small ghost" onClick={() => setMoveTo(null)}>{T('رجوع')}</button>
           </div>)}
-        <button className="btn" {...gate('close')} onClick={closeNow}>{T('إنهاء وتحصيل')}</button>
+        <button className="btn r-close" {...gate('close')} onClick={closeNow}>{T('إنهاء وتحصيل')}</button>
         {cancelWhy === null ? <button className="btn small ghost danger" disabled={busy || !can('cancel')} onClick={() => setCancelWhy('')}>{T('إلغاء الجلسة بدون دفع')}</button> : (
           <div className="r-add">
             <input className="mini-in wide" maxLength={120} placeholder={T('سبب الإلغاء (مطلوب)')} aria-label={T('سبب إلغاء الجلسة')} value={cancelWhy} onChange={(e) => setCancelWhy(e.target.value)} />
@@ -193,8 +187,6 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
       </>)}
 
       {preview && <ReceiptModal data={preview} cfg={cfg} onClose={() => setPreview(null)} />}
-      {bill && !receipt && <BillModal title={TV('حساب ') + room.name} lines={billLines(bill.rep)} onClose={() => setBill(null)} extra={<button className="btn ghost" onClick={() => setReceipt(bill.receipt)}>{TV('اطبع الإيصال')}</button>} />}
-      {receipt && <ReceiptModal data={receipt} cfg={cfg} onClose={() => { setReceipt(null); setBill(null); }} />}
     </div>
   );
 }
