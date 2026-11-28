@@ -10,6 +10,7 @@ export function ReceiptPaper({ data, cfg }: { data: ReceiptData; cfg: AppConfig 
     <div className={'receipt-paper' + (cfg.receipt.width === 58 ? ' w58' : '')}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {logo && <img className="rc-logo" alt="" src={logo} />}
+      {data.copy && <div className="rc-copy" style={{ textAlign: 'center', fontWeight: 900, border: '2px solid #000', padding: '2px 0', margin: '2px 0' }}>*** نسخة (إعادة طباعة) · مش الأصل ***</div>}
       <div className="rc-brand">{cfg.brand.name}</div>
       <div className="rc-sub">{cfg.receipt.subtitle}</div>
       {cfg.receipt.extra && <div className="rc-sub">{cfg.receipt.extra}</div>}

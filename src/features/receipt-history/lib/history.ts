@@ -4,7 +4,8 @@ export interface HSale { id: number; at: string; kind: 'takeaway' | 'table' | 'o
 export interface HSeg { session_id: string; controllers: number; vip?: boolean; started_at: string; ended_at: string | null }
 export interface HItem { session_id: string; name: string; price: number; qty: number; voided_at?: string | null }
 export interface HSession { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; time_amount?: number | null; items_amount?: number | null; discount_amount?: number | null; service_amount?: number | null; deposit_amount?: number | null }
-export interface HRow { key: string; at: string; title: string; summary: string; total: number; voided: boolean; receipt: ReceiptData }
+export type HKind = 'table' | 'room' | 'takeaway' | 'order';
+export interface HRow { kind: HKind; /** table number 1..15 or room id; 0 for takeaway/order */ no: number; key: string; at: string; title: string; summary: string; total: number; voided: boolean; receipt: ReceiptData }
 
 type Fmt = (d: Date) => string;
 
@@ -12,6 +13,11 @@ type Fmt = (d: Date) => string;
 export function dayBounds(from: string, to: string): { gte: string; lt: string } {
   const [y1, m1, d1] = from.split('-').map(Number), [y2, m2, d2] = to.split('-').map(Number);
   return { gte: new Date(y1, m1 - 1, d1).toISOString(), lt: new Date(y2, m2 - 1, d2 + 1).toISOString() };
+}
+/** Bounds from date+time inputs (local time). `to` is inclusive of its whole minute. */
+export function rangeBounds(d1: string, t1: string, d2: string, t2: string): { gte: string; lt: string } {
+  const at = (d: string, t: string) => { const [y, m, dd] = d.split('-').map(Number), [h, mi] = (t || '00:00').split(':').map(Number); return new Date(y, m - 1, dd, h || 0, mi || 0).getTime(); };
+  return { gte: new Date(at(d1, t1)).toISOString(), lt: new Date(at(d2, t2 || '23:59') + 60000).toISOString() };
 }
 export const saleTitle = (s: HSale, tableName: (s: HSale) => string) => (s.kind === 'order' ? 'طلب تطبيق' : s.kind === 'table' ? 'ترابيزة ' + tableName(s) : 'تيك أواي');
 
@@ -21,7 +27,7 @@ export function saleReceipt(s: HSale, place: string, fmt: Fmt): ReceiptData {
   const disc = s.discount_amount || Math.max(0, sum - s.total);
   const totals: ReceiptData['totals'] = disc ? [['المجموع', sum + ' جنيه'], ['الخصم', '− ' + disc + ' جنيه']] : [];
   totals.push(['الإجمالي', s.total + ' جنيه', 'total']);
-  return { place, customerName: s.customer_name || undefined, meta: [['الوقت', fmt(new Date(s.at))], ['نسخة مُعاد طباعتها', '#' + s.id]], lines: items.map((x) => [x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']), totals };
+  return { copy: true, place, customerName: s.customer_name || undefined, meta: [['الوقت', fmt(new Date(s.at))], ['رقم الإيصال', '#' + s.id]], lines: items.map((x) => [x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']), totals };
 }
 
 export function sessionReceipt(s: HSession, room: string, typeLabel: string, segs: HSeg[], items: HItem[], tier: (c: number) => string, fmt: Fmt): ReceiptData {
@@ -39,8 +45,11 @@ export function sessionReceipt(s: HSession, room: string, typeLabel: string, seg
   if (svc) totals.push(['الخدمة', '+ ' + svc + ' جنيه']);
   totals.push(['الإجمالي', total + ' جنيه', 'total']);
   if (dep) { totals.push(['مدفوع مقدم', '− ' + dep + ' جنيه']); totals.push(total - dep < 0 ? ['مستحق للعميل (استرداد)', Math.abs(total - dep) + ' جنيه', 'total'] : ['الباقي', total - dep + ' جنيه', 'total']); }
-  return { place: room + (typeLabel ? ' (' + typeLabel + ')' : ''), meta: [['من', fmt(new Date(s.started_at))], ['إلى', fmt(new Date(s.ended_at || s.started_at))], ['نسخة مُعاد طباعتها', '']], lines, totals };
+  return { copy: true, place: room + (typeLabel ? ' (' + typeLabel + ')' : ''), meta: [['من', fmt(new Date(s.started_at))], ['إلى', fmt(new Date(s.ended_at || s.started_at))]], lines, totals };
 }
 
 /** Case-insensitive match over title, summary and customer text; empty query matches all. */
+/** Rows for one drill-down choice: a kind, plus a number for tables/rooms. */
+export const pick = (rows: HRow[], kind: HKind | null, no: number | null) => rows.filter((r) => r.kind === kind && (no === null || r.no === no));
+export const countBy = (rows: HRow[], kind: HKind, no?: number) => pick(rows, kind, no ?? null).length;
 export const matches = (r: HRow, q: string) => { const t = q.trim().toLowerCase(); return !t || (r.title + ' ' + r.summary).toLowerCase().includes(t); };
