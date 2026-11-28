@@ -20,10 +20,12 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 - [x] M5 attendance (check in/out, admin monthly view, edit/add records, CSV), shift expenses (cap shown, void), advances and repayments with balances, reports/dashboard (revenue, item cost, expenses, profit, per day/item/hour/room/cashier, CSV, full JSON backup via export_all). Unit tests for ops and dashboard math
 - [x] M6 offline queue (sales, expenses, drinks, closing a room are saved on the device when there is no network and replayed in order; server refusals shown as conflicts; rooms shown from the last saved copy), backups (scripts/backup.js, scripts/restore-sql.js, in-app JSON export, docs/BACKUPS.md), theme colors + presets (admin and customer menu), receipt logo (black and white, upload), final docs. Unit tests for queue and theme
 - [x] M7 (owner change request, Nov 28): **9 PS rooms** (`020_rooms_nine.sql`, adds any missing room codes 1..9, backfills a price for every type/tier/VIP), **table tickets** (`features/table-tabs`, `021_table_tabs.sql`): a menu order for "طاولة N" opens that table and lands on its bill automatically, a menu order for a room code opens the room session (2 controllers) and lands on it; staff close a table ticket and it becomes a normal sale. **Bulk stock entry** (`022_stock_bulk.sql`, Inventory > إدخال البضاعة كلها مرة واحدة): paste name/qty/unit/min/cost lines, "set" = opening balance, "add" = more stock. **WhatsApp bill** (optional, `features/receipts/lib/wa.ts`): type the customer number on any receipt and open a wa.me chat with the bill + a thanks line; no API, nothing stored, toggle + message in Settings. **Grants** (`019_grants.sql`): explicit SELECT (and rooms/rates writes) for projects with "auto-grant API access" off, which made the Rooms tab 403 and hang. UX from the real-login pass: tapping a drink now opens qty + أضف right under it, and the rate editor shows the 40/60 defaults instead of blank inputs. Unit tests for table tickets, bulk parsing and phone/bill text
+- [x] M8 Telegram webhook (`/api/telegram`, `features/telegram-orders/lib/callback.ts` + `services/webhook.ts`): the مقبول / بيتحضّر / جاهز buttons under a group order message now work. POST only, checks the `X-Telegram-Bot-Api-Secret-Token` header against `TELEGRAM_WEBHOOK_SECRET`, parses `s:<order id>:<edit key>:<a|p|r>`, calls `set_order_status`, answers the tap (`answerCallbackQuery`) and rewrites the group message with the new "الحالة: ..." line (it replaces the old line, never stacks). Unknown orders get an alert and the message is left alone; junk updates and non-POST calls are acknowledged so Telegram never retries. `scripts/set-webhook.mjs` (`npm run webhook`) registers/inspects/deletes the webhook with the secret. Unit tests for the callback parsing and a simulated callback payload through the handler
 - [x] Text overrides: Settings > متقدم, one `old=>new` per line, stored in app_settings.value.labels, applied in the admin pages only (hook features/admin-shell/hooks/useLabelSwap.ts, logic in features/settings/lib/labels.ts, unit test). The word 'جنيه' is swapped for the configured currency
 
 ## Roadmap
 - [ ] Apply migrations 019-022 to the TEST project (grants, 9 rooms, table tickets, bulk stock)
+- [ ] Register the test bot webhook against the preview URL (`npm run webhook https://<preview>` with TELEGRAM_WEBHOOK_SECRET) and tap the three buttons on a real order
 - [ ] M1 leftover: test `/api/order` with the real test bot (needs TEST token + group id); then check a table order really opens the table and a room order really opens the session
 - [ ] Real-login verification of every RPC against the TEST project (the M7 pass covered login + rooms; the rest was tested with mocked responses)
 - [ ] Owner feedback on M7 (table board wording, whether the room should open with 2 or 4 controllers)
@@ -69,6 +71,7 @@ Copy `.env.example` to `.env.local` and add TELEGRAM_* for the TEST bot.
 | Backups | features/backups, scripts/ | RPC export_all | see docs/BACKUPS.md |
 | Order tracking | features/order-tracking, route /order | RPC get_order_status (anon) | link comes from /api/order |
 | Orders tab | features/orders-board | orders | status actions in M4 |
+| Telegram webhook | app/api/telegram, features/telegram-orders (lib/callback.ts, services/webhook.ts) | RPC set_order_status (anon, key-gated) | POST only; needs TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET; register with `npm run webhook https://<deployment>` |
 | Receipts | features/receipts (lib/wa.ts) | none (render only) | prints optional customer name; optional WhatsApp send (wa.me link, no API) |
 
 ## Data flow
@@ -81,13 +84,17 @@ Browser -> `src/shared/lib/supabase.ts` (fetch REST + RPC, one swap point) -> Su
 4. **WhatsApp bill**: `waPhone` normalises the number (01012345678 -> 201012345678), `billText` builds the text from the same ReceiptData the paper uses, and `waUrl` opens `wa.me/<number>?text=...`. Nothing is sent by the app and nothing is stored; the customer's number is not saved anywhere.
 
 ## Environment variables
-See `.env.example` and docs/MIGRATION.md section 4. NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (public), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (server only).
+See `.env.example` and docs/MIGRATION.md section 4. NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (public), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_WEBHOOK_SECRET (server only), PUBLIC_BASE_URL (script only).
 
 ## Common failures
 - Login says "Invalid login credentials": wrong password, or the user is missing in the TEST project.
 - Admin shows "not configured": env vars missing, restart after editing .env.local.
 - Empty rooms: migrations 001-017 not applied, or no rows in `rooms`.
 - Order not reaching Telegram: TELEGRAM_* unset or bot not in the group; check the `/api/order` response body.
+- Status buttons in the group do nothing: the webhook is not registered (run `npm run webhook https://<deployment>` then `--info` to check), or the URL points at a deployment that is not the one with the code.
+- The webhook answers 401: `TELEGRAM_WEBHOOK_SECRET` on the host does not match the secret_token registered with Telegram. Re-register with the same value (or delete and set again).
+- Tapping a button shows "الطلب ده مش متعرف عليه": the order id or edit key in the button does not match the `orders` row (old message from another database, or the order was restored with fresh keys, see docs/BACKUPS.md).
+- `/api/telegram` GET is only a deployed-check; the real endpoint needs a POST from Telegram.
 - A button does nothing and the toast shows an RPC name: the RPC is missing or RLS blocks the role; check Supabase logs.
 - Sale fails with 'function create_sale ... does not exist' or ignores the name: migration 018 not applied to that Supabase project.
 - Sale says 'no open shift': open a shift in the rooms tab first.

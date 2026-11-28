@@ -33,11 +33,20 @@ Apply order: 001 to 022 in numeric order. Files 006, 007, 013 and parts of 009 t
 | NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY | browser + server | Live code names them SUPABASE_URL / SUPABASE_ANON_KEY. Test project only |
 | SUPABASE_SERVICE_ROLE_KEY | server only | Never expose to browser |
 | TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID | order route, webhook | TEST bot and group here |
+| TELEGRAM_WEBHOOK_SECRET | /api/telegram, scripts/set-webhook.mjs | random string; Telegram echoes it in the secret-token header. Unset = no check (only for local tests) |
+| PUBLIC_BASE_URL | scripts/set-webhook.mjs | https base used when no URL argument is given |
 | BACKUP_EMAIL, BACKUP_PASSWORD | backup script | Live `scripts/backup.js` logs in as a user. Use a dedicated backup user |
 Secrets go in the host panel or vault, never in the repo.
 
 ## 5. Telegram webhook
-Live: `api/order.js` sends new orders to the group; `api/telegram.js` is the webhook (status buttons, calls `set_order_status` with an edit key). In this copy it becomes route handlers under `src/app/api/`. Moving hosts: deploy, then call Telegram `setWebhook` with the new HTTPS URL (use a secret token header). Do this only for the TEST bot until production cutover. At cutover: switch the live bot's webhook last, after the new site works, and keep the old URL ready to switch back.
+Live: `api/order.js` sends new orders to the group; `api/telegram.js` is the webhook (status buttons, calls `set_order_status` with an edit key).
+
+In this copy:
+- `src/app/api/order/route.ts` (POST, order goes to the group, attaches table/room orders).
+- `src/app/api/telegram/route.ts` (POST only): Telegram calls it when staff tap مقبول / بيتحضّر / جاهز. It checks `X-Telegram-Bot-Api-Secret-Token` against `TELEGRAM_WEBHOOK_SECRET`, parses `s:<order id>:<edit key>:<a|p|r>`, calls `set_order_status` (anon key, key-gated in SQL), then `answerCallbackQuery` and `editMessageText` with the new "الحالة: ..." line. Logic lives in `src/features/telegram-orders/services/webhook.ts` (pure parsing in `lib/callback.ts`), so the route stays thin and the behaviour is unit tested.
+- `scripts/set-webhook.mjs` (`npm run webhook`): `npm run webhook https://<deployment>` registers `<deployment>/api/telegram` with `secret_token` = `TELEGRAM_WEBHOOK_SECRET` and `allowed_updates` message+callback_query; `--info` prints `getWebhookInfo`; `--delete` removes it. Nothing is hard-coded: the token comes from the env.
+
+Moving hosts: deploy, run `npm run webhook https://<new deployment>`, tap a button once to confirm. Do this only for the TEST bot until production cutover. At cutover: switch the live bot's webhook last, after the new site works, and keep the old URL ready to switch back (`--info` first to note the current URL).
 
 ## 6. Backups
 Live: `scripts/backup.js` (JSON export via API) and `scripts/restore-sql.js`. Production on a self-managed Postgres: use `pg_dump` on a cron (daily) plus offsite copy. Do not use Vercel cron. Restore test before cutover.
@@ -57,5 +66,6 @@ See README "Hosting portability". Short: Node 20+, `npm ci && npm run build`, ru
 - Nov 28 2026 (M4): more tables: stock_items, stock_moves, stock_counts, recipes, menu_costs. RPCs: stock_list, stock_move, stock_item_save, stock_count, recipe_set, menu_cost_set, get_order_status (anon, used by /order). The customer menu reads menu_categories and menu_items with public read access (RLS policy must allow anon select, as in live migration 012). Sales decrement stock through DB triggers (trg_stock_sale, trg_sale_item_stock), so they move with the database.
 - Nov 28 2026 (M5): tables attendance, expenses, advances. RPCs: check_in, check_out, attendance_set, staff_names, log_expense, void_expense, give_advance, void_advance, dashboard, export_all. Reports are computed inside Postgres (dashboard), so the SQL function must be migrated as is. CSV export is client side (src/shared/lib/csv.ts). export_all is the JSON full-data backup button.
 - Nov 28 2026 (M6): no new tables. Offline queue is browser only (localStorage) and replays the same RPCs with their op ids, so no server change when moving. Theme and receipt logo live inside app_settings.value (theme, receipt.logo, receipt.logo_img). scripts/backup.js and scripts/restore-sql.js are the portable backup path, see docs/BACKUPS.md.
+- Nov 28 2026 (M8): new route `src/app/api/telegram` (POST) ported from live `api/telegram.js`, with the secret-token header check; logic in `features/telegram-orders` (lib/callback.ts pure, services/webhook.ts handler). New `scripts/set-webhook.mjs`. New env var TELEGRAM_WEBHOOK_SECRET (and PUBLIC_BASE_URL for the script). No schema change: it calls the existing set_order_status RPC (002_orders.sql, anon, key-gated).
 - Nov 28 2026 (M7): migrations 019_grants (API grants), 020_rooms_nine (rooms 1..9 + rate backfill), 021_table_tabs (table_tabs, table_tab_items, open_table_tab, add_table_item, void_table_item, close_table_tab, attach_order_to_table; attach_order_to_room now returns jsonb and auto-opens the session). `/api/order` calls one of the two attach functions and reports `placed`. 022_stock_bulk adds stock_bulk. Tables read/written: table_tabs, table_tab_items, rooms, room_rates, room_sessions, session_items, stock_items, stock_moves, app_settings, sales. WhatsApp bill is client only.
 - Nov 28 2026 (text overrides): no server change. Labels are stored in app_settings.value.labels and applied client side, admin pages only.
