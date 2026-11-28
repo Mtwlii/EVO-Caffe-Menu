@@ -53,3 +53,8 @@ test('translate: arabic passthrough, english lookup, fallback, placeholders', ()
   assert.equal(translate('en', 'نص مش موجود'), 'نص مش موجود');
   assert.equal(translate('en', 'a {0} b {1}', 1, 'x'), 'a 1 b x');
 });
+test('D() translates only known default venue data, never anything else', async () => {
+  const { D, setDeviceLang } = await import('./index');
+  setDeviceLang('en', false); assert.equal(D('مسائية'), 'Evening'); assert.equal(D('وردية الصيف'), 'وردية الصيف');
+  setDeviceLang('ar', false); assert.equal(D('مسائية'), 'مسائية');
+});

@@ -26,3 +26,9 @@ assert.ok(!setupSql({ ...ex, rooms: [] }).includes('delete from public.rooms;'),
 // env: random secret passed in, no token
 const env = envFile(ex, 'abc123'); assert.ok(env.includes('TELEGRAM_WEBHOOK_SECRET=abc123') && env.includes('TELEGRAM_BOT_TOKEN=\n') && env.includes('NEXT_PUBLIC_BRAND_NAME=Moon Beans Café'));
 console.log('setup ok');
+// language: Arabic by default, English client gets English defaults and LTR; tgLang can differ
+assert.equal(configValue(ex).lang, 'ar'); assert.equal(configValue(ex).tg_lang, 'ar'); assert.equal(configValue(ex).dir, 'rtl');
+const enCfg = configValue({ ...ex, lang: 'en', currency: undefined, locale: undefined, receipt: undefined, tiers: undefined });
+assert.equal(enCfg.lang, 'en'); assert.equal(enCfg.tg_lang, 'en'); assert.equal(enCfg.dir, 'ltr'); assert.equal(enCfg.currency, 'EGP'); assert.equal(enCfg.locale, 'en-GB'); assert.equal(enCfg.receipt.subtitle, 'Receipt'); assert.equal(enCfg.tiers['2'], 'Single');
+assert.equal(configValue({ ...ex, lang: 'en', tgLang: 'ar' }).tg_lang, 'ar');
+assert.ok(validateClient({ ...ex, lang: 'fr' as any }).some((x) => x.startsWith('lang')));

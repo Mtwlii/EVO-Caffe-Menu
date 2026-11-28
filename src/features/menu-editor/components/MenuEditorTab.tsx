@@ -4,7 +4,7 @@ import { useAdmin } from '@/features/admin-shell/context';
 import { matches } from '@/features/menu/lib/normalize';
 import { parsePrices, validCatId } from '../lib/prices';
 import { addCat, addItem, del, loadMenuAdmin, patch, swapSort, type Cat, type Item } from '../services/menu';
-import { T } from '@/shared/i18n';
+import { T, getLang } from '@/shared/i18n';
 
 type Menu = { cats: Cat[]; items: Item[] };
 type Act = (p: Promise<unknown>, ok: string) => Promise<void>;
@@ -49,7 +49,7 @@ function NewItem({ cat, rows, act }: { cat: Cat; rows: Item[]; act: Act }) {
     act(addItem({ category_id: cat.id, kind: k, name: n.trim(), name_en: nEn.trim(), prices: ps, sort: rows.reduce((a, r) => Math.max(a, r.sort), 0) + 10 }), T('اتضاف: ') + n.trim()).then(() => { setN(''); setNEn(''); setP(''); });
   };
   return (
-    <div className="row"><div className="cur">{T('صنف جديد في ') + cat.name_ar}</div>
+    <div className="row"><div className="cur">{T('صنف جديد في ') + catName(cat)}</div>
       <input className="m-in" placeholder={T('اسم الصنف')} value={n} onChange={(e) => setN(e.target.value)} />
       <input className="m-in" dir="ltr" placeholder={T('الاسم بالانجليزي (اختياري)')} value={nEn} onChange={(e) => setNEn(e.target.value)} />
       <input className="price-in" dir="ltr" placeholder="30/40" value={p} onChange={(e) => setP(e.target.value)} />
@@ -65,7 +65,7 @@ function CatBox({ c, ci, cats, items, q, act }: { c: Cat; ci: number; cats: Cat[
   const shown = rows.filter((i) => !q || matches(i.name, q));
   if (q && !shown.length) return null;
   return (
-    <div className="group"><h3>{c.name_ar + (c.hidden ? T(' (مخفي)') : '')}</h3>
+    <div className="group"><h3>{catName(c) + (c.hidden ? T(' (مخفي)') : '')}</h3>
       <div className="row">
         <input className="m-in" aria-label={T('اسم القسم')} value={ar} onChange={(e) => setAr(e.target.value)} />
         <input className="m-in" placeholder={T('اسم التبويب (اختياري)')} value={nav} onChange={(e) => setNav(e.target.value)} />
@@ -74,7 +74,7 @@ function CatBox({ c, ci, cats, items, q, act }: { c: Cat; ci: number; cats: Cat[
         <button className="btn small" onClick={() => act(patch('menu_categories', c.id, { name_ar: ar.trim() || c.name_ar, name_en: en.trim(), nav_ar: nav.trim(), hidden: hid }), T('اتحفظ القسم'))}>{T('حفظ القسم')}</button>
         <button className="btn small ghost" onClick={() => ci > 0 && act(swapSort('menu_categories', c, cats[ci - 1]), T('اتحرك'))}>↑</button>
         <button className="btn small ghost" onClick={() => ci < cats.length - 1 && act(swapSort('menu_categories', c, cats[ci + 1]), T('اتحرك'))}>↓</button>
-        <button className="btn small ghost danger" disabled={!can('menu_delete')} onClick={() => window.confirm(T('حذف قسم "') + c.name_ar + T('" وكل أصنافه؟')) && act(del('menu_categories', c.id), T('اتحذف القسم'))}>{T('حذف القسم')}</button>
+        <button className="btn small ghost danger" disabled={!can('menu_delete')} onClick={() => window.confirm(T('حذف قسم "') + catName(c) + T('" وكل أصنافه؟')) && act(del('menu_categories', c.id), T('اتحذف القسم'))}>{T('حذف القسم')}</button>
       </div>
       {shown.map((it) => <ItemRow key={it.id + ':' + it.name + it.prices.join()} it={it} rows={rows} ri={rows.indexOf(it)} act={act} />)}
       {!q && <NewItem cat={c} rows={rows} act={act} />}
@@ -110,3 +110,5 @@ export function MenuEditorTab() {
     </div>
   );
 }
+
+const catName = (c: { name_ar: string; name_en?: string }) => (getLang() === 'en' && c.name_en) || c.name_ar;

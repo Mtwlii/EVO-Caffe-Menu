@@ -3,12 +3,12 @@ import { useState } from 'react';
 import type { AppConfig } from '@/features/settings';
 import type { ReceiptData } from '../types';
 import { billText, waPhone, waUrl } from '../lib/wa';
-import { TV } from '@/shared/i18n';
+import { TV, dirOf, getVenueLang } from '@/shared/i18n';
 
 export function ReceiptPaper({ data, cfg }: { data: ReceiptData; cfg: AppConfig }) {
   const logo = cfg.receipt.logo && /^data:image\/png;base64,/.test(String(cfg.receipt.logo_img || '')) ? String(cfg.receipt.logo_img) : null;
   return (
-    <div className={'receipt-paper' + (cfg.receipt.width === 58 ? ' w58' : '')}>
+    <div dir={dirOf(getVenueLang())} className={'receipt-paper' + (cfg.receipt.width === 58 ? ' w58' : '')}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {logo && <img className="rc-logo" alt="" src={logo} />}
       {data.preview && <div className="rc-copy" style={{ textAlign: 'center', fontWeight: 900, border: '2px solid #000', padding: '2px 0', margin: '2px 0' }}>{TV('*** حساب مبدئي · مش نهائي ***')}</div>}

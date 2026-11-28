@@ -7,7 +7,7 @@ import { AuditModal } from './AuditModal';
 import { ShiftReportModal } from './ShiftReportModal';
 import type { ShiftReport } from '../lib/report';
 import { currency, locale } from '@/shared/lib/format';
-import { T } from '@/shared/i18n';
+import { T, D } from '@/shared/i18n';
 
 export function ShiftBar({ shift, past, reload }: { shift: Shift | null; past: Shift[]; reload: () => void }) {
   const { can, cfg, toast } = useAdmin();
@@ -37,7 +37,7 @@ export function ShiftBar({ shift, past, reload }: { shift: Shift | null; past: S
       {shift && showRefusal && <div className="shift-blocked" role="alert">{why}</div>}
       <div className="shift-bar">
         {shift ? (<>
-          <span className="shift-on">{T('وردية مفتوحة: ') + (shift.label || '#' + shift.id) + T(' · من ') + hm(shift.opened_at)}</span>
+          <span className="shift-on">{T('وردية مفتوحة: ') + (D(shift.label || '') || '#' + shift.id) + T(' · من ') + hm(shift.opened_at)}</span>
           <button className="btn small warn" disabled={!canShift || busy} title={canShift ? undefined : T('الأدمن قفل الصلاحية دي')} onClick={() => close()}>{T('قفل الوردية')}</button>
         </>) : (<>
           <input className="mini-in wide" list="shiftNames" placeholder={T('اسم الوردية (صباحية / مسائية...)')} maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -48,8 +48,8 @@ export function ShiftBar({ shift, past, reload }: { shift: Shift | null; past: S
         <datalist id="shiftNames">{cfg.shifts.map((n) => <option key={n} value={n} />)}</datalist>
       </div>
       {past.filter((s) => s.report).map((s) => (
-        <button key={s.id} className="shift-past" onClick={() => setReport({ title: s.label || T('وردية #') + s.id, rep: s.report as ShiftReport, id: s.id })}>
-          {(s.label || T('وردية #') + s.id) + ' · ' + new Date(s.opened_at).toLocaleDateString(locale()) + ' · ' + s.report!.sessions + T(' جلسة · إجمالي ') + s.report!.total + ' ' + currency()}
+        <button key={s.id} className="shift-past" onClick={() => setReport({ title: D(s.label || '') || T('وردية #') + s.id, rep: s.report as ShiftReport, id: s.id })}>
+          {(D(s.label || '') || T('وردية #') + s.id) + ' · ' + new Date(s.opened_at).toLocaleDateString(locale()) + ' · ' + s.report!.sessions + T(' جلسة · إجمالي ') + s.report!.total + ' ' + currency()}
         </button>))}
       {report && <ShiftReportModal title={report.title} rep={report.rep} shiftId={report.id} onClose={() => setReport(null)} />}
       {audit && <AuditModal onClose={() => setAudit(false)} />}

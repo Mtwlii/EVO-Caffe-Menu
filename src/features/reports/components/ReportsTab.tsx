@@ -35,7 +35,7 @@ export function ReportsTab() {
       {!d && !err && <div className="muted">{T('بيحمّل...')}</div>}
       {d && t && <div>
         <div className="dash-cards">{([[T('الإيراد'), t.revenue], [T('تكلفة الأصناف'), t.cost], [T('المصروفات'), t.expenses], [T('إيرادات تانية'), t.income], [T('صافي الربح'), t.profit], [T('هامش الربح'), t.margin === null ? '—' : t.margin + '%']] as [string, number | string][]).map((c, i) => (
-          <div className={'dash-card' + (c[0] === 'صافي الربح' ? ' hi' : '')} key={c[0]}><div className="dash-k">{c[0]}</div><div className="dash-v">{typeof c[1] === 'number' ? Math.round(c[1]) + ' ' + currency() : c[1]}</div></div>))}</div>
+          <div className={'dash-card' + (c[0] === T('صافي الربح') ? ' hi' : '')} key={c[0]}><div className="dash-k">{c[0]}</div><div className="dash-v">{typeof c[1] === 'number' ? Math.round(c[1]) + ' ' + currency() : c[1]}</div></div>))}</div>
         <div className="muted">{T('اليوم التجاري بتوقيت ') + d.tz + T(' ويبدأ الساعة ') + d.day_start_hour + T(':00. التكلفة بتتحسب من الوصفات أو تكلفة الصنف، والأصناف بدون تكلفة بتتحسب صفر.')}</div>
         <div className="name">{T('يوم بيوم')}</div>
         <div className="dash-t"><div className="dash-r dash-h">{[T('اليوم'), T('غرف'), T('مبيعات'), T('مصروفات'), T('إيرادات تانية'), T('تكلفة'), T('ربح')].map((h) => <span key={h}>{h}</span>)}</div>

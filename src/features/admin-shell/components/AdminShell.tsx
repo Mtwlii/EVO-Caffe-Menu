@@ -21,7 +21,7 @@ import { OfflineBanner } from '@/features/offline-queue';
 import { StaffTab } from '@/features/staff';
 import { isConfigured } from '@/shared/lib/supabase';
 import { useToast } from '@/shared/ui/useToast';
-import { T, dirOf, getLang, setVenueLang } from '@/shared/i18n';
+import { T, D, dirOf, getLang, setVenueLang } from '@/shared/i18n';
 import { LangSwitch } from '@/shared/i18n/LangSwitch';
 
 type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'history' | 'shiftrep' | 'venue' | 'staff' | 'settings' | 'account';
@@ -53,7 +53,7 @@ export function AdminShell() {
 
   const ctx: AdminCtx | null = role ? {
     role, cfg, toast, can: (p) => role === 'admin' || permOn(cfg.cashier_perms, p),
-    typeLabel: (id) => cfg.room_types.find((x) => x.id === id)?.label || id, tierLabel: (c) => (cfg.tiers as Record<string, string>)[String(c)] || String(c), typeIds: cfg.room_types.map((x) => x.id),
+    typeLabel: (id) => cfg.room_types.find((x) => x.id === id)?.label || id, tierLabel: (c) => D((cfg.tiers as Record<string, string>)[String(c)] || String(c)), typeIds: cfg.room_types.map((x) => x.id),
   } : null;
   useLabelSwap(String(cfg.labels || ''), cfg.currency, view === 'app');
   const out = () => { signOut(); setRole(null); setView('login'); };

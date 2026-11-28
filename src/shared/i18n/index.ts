@@ -5,7 +5,7 @@
 //   TV(...)  the venue language (Settings): receipts, reports and anything that is printed or sent as the venue.
 //   tl(lang) an explicit language, for server code (Telegram texts use the venue's Telegram language).
 // Placeholders: T('اتضاف {0} صنف', n). Language changes reload the page, so module-level constants are always consistent.
-import { EN } from './en';
+import { EN, EN_DATA } from './en';
 
 export type Lang = 'ar' | 'en';
 export const LANGS: Lang[] = ['ar', 'en'];
@@ -46,3 +46,5 @@ export function translate(lang: Lang, s: string, ...a: (string | number)[]): str
 export const tl = (lang: Lang) => (s: string, ...a: (string | number)[]) => translate(lang, s, ...a);
 export const T = (s: string, ...a: (string | number)[]): string => translate(getLang(), s, ...a);
 export const TV = (s: string, ...a: (string | number)[]): string => translate(VENUE, s, ...a);
+/** Display of venue-typed data that may equal a known default (shift or tier names). Anything else is shown exactly as stored. */
+export const D = (s: string): string => (getLang() === 'en' && EN_DATA[s]) || s;

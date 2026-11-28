@@ -4,6 +4,7 @@
   "adminEmail": "owner@moonbeans.example",
   "currency": "ريال",
   "locale": "ar-SA",
+  "lang": "ar",
   "dir": "rtl",
   "tz": "Asia/Riyadh",
   "dayStartHour": 5,
