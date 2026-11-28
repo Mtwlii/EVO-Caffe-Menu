@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { handleTelegramUpdate } from './webhook';
 
 const ID = '3f1c9a52-6a4e-4d7b-9a51-1f2e3d4c5b6a', KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90', SECRET = 's3cret';
-const ENV = { TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_SUPABASE_URL: 'https://test.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' };
+const ENV = { TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_WEBHOOK_SECRET: SECRET, TELEGRAM_CHAT_ID: '-1001', NEXT_PUBLIC_SUPABASE_URL: 'https://test.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' };
 
 function setup(rpcAnswer: unknown) {
   const saved = { ...process.env };
@@ -83,4 +83,27 @@ test('other updates and junk bodies are acknowledged without side effects', asyn
     assert.equal((await post(update('random'))).status, 200);
     assert.equal(s.calls.length, 0);
   } finally { s.restore(); }
+});
+
+test('no webhook secret configured: refused, nothing is called', async () => {
+  const s = setup(true);
+  try {
+    delete process.env.TELEGRAM_WEBHOOK_SECRET;
+    const r = await post(update('s:' + ID + ':' + KEY + ':r'), {});
+    assert.equal(r.status, 503); assert.equal(s.calls.length, 0);
+  } finally { s.restore(); }
+});
+
+test('a tap from a message in another chat sets the status but never edits that chat', async () => {
+  const s = setup(true);
+  try {
+    const body = JSON.stringify({ callback_query: { id: 'cb9', data: 's:' + ID + ':' + KEY + ':r', message: { message_id: 5, chat: { id: -999 }, text: 'x' } } });
+    await post(body);
+    assert.ok(!s.calls.some((c) => c.url.includes('editMessageText')));
+  } finally { s.restore(); }
+});
+
+test('a wrong secret of the same length is refused', async () => {
+  const s = setup(true);
+  try { const r = await post(update('s:' + ID + ':' + KEY + ':r'), { 'x-telegram-bot-api-secret-token': 's3cres' }); assert.equal(r.status, 401); assert.equal(s.calls.length, 0); } finally { s.restore(); }
 });

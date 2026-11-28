@@ -25,7 +25,8 @@ if (flag === '--info') {
   if (!/^https:\/\//.test(base)) { console.error('usage: node scripts/set-webhook.mjs https://<deployment> [--info|--delete]  (https only)'); process.exit(1); }
   const url = base + '/api/telegram';
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
-  await call('setWebhook', { url, allowed_updates: ['message', 'callback_query'], ...(secret ? { secret_token: secret } : {}) });
-  console.log('webhook set to ' + url + (secret ? ' with a secret token' : ' WITHOUT a secret token (set TELEGRAM_WEBHOOK_SECRET)'));
+  if (secret.length < 16) { console.error('Set TELEGRAM_WEBHOOK_SECRET to a random string of at least 16 characters (the route refuses taps without it).'); process.exit(1); }
+  await call('setWebhook', { url, allowed_updates: ['callback_query'], secret_token: secret });
+  console.log('webhook set to ' + url + ' with a secret token');
   console.log(JSON.stringify(await call('getWebhookInfo'), null, 2));
 }

@@ -33,8 +33,9 @@ Apply order: 001 to 022 in numeric order. Files 006, 007, 013 and parts of 009 t
 |---|---|---|
 | NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY | browser + server | Live code names them SUPABASE_URL / SUPABASE_ANON_KEY. Test project only |
 | SUPABASE_SERVICE_ROLE_KEY | server only | Never expose to browser |
-| TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID | order route, webhook | TEST bot and group here |
-| TELEGRAM_WEBHOOK_SECRET | /api/telegram, scripts/set-webhook.mjs | random string; Telegram echoes it in the secret-token header. Unset = no check (only for local tests) |
+| TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID | order route, webhook | TEST bot and group here. The webhook only edits messages of this chat id |
+| ORDER_RATE_LIMIT, ORDER_GLOBAL_LIMIT | /api/order | orders per minute per client address / in total (defaults 20 / 120) |
+| TELEGRAM_WEBHOOK_SECRET | /api/telegram, scripts/set-webhook.mjs | REQUIRED, random 16+ chars; Telegram echoes it in the secret-token header. Unset = /api/telegram answers 503 (fails closed) |
 | PUBLIC_BASE_URL | scripts/set-webhook.mjs | https base used when no URL argument is given |
 | BACKUP_EMAIL, BACKUP_PASSWORD | backup script | Live `scripts/backup.js` logs in as a user. Use a dedicated backup user |
 Secrets go in the host panel or vault, never in the repo.
@@ -45,7 +46,7 @@ Live: `api/order.js` sends new orders to the group; `api/telegram.js` is the web
 In this copy:
 - `src/app/api/order/route.ts` (POST, order goes to the group, attaches table/room orders).
 - `src/app/api/telegram/route.ts` (POST only): Telegram calls it when staff tap مقبول / بيتحضّر / جاهز. It checks `X-Telegram-Bot-Api-Secret-Token` against `TELEGRAM_WEBHOOK_SECRET`, parses `s:<order id>:<edit key>:<a|p|r>`, calls `set_order_status` (anon key, key-gated in SQL), then `answerCallbackQuery` and `editMessageText` with the new "الحالة: ..." line. Logic lives in `src/features/telegram-orders/services/webhook.ts` (pure parsing in `lib/callback.ts`), so the route stays thin and the behaviour is unit tested.
-- `scripts/set-webhook.mjs` (`npm run webhook`): `npm run webhook https://<deployment>` registers `<deployment>/api/telegram` with `secret_token` = `TELEGRAM_WEBHOOK_SECRET` and `allowed_updates` message+callback_query; `--info` prints `getWebhookInfo`; `--delete` removes it. Nothing is hard-coded: the token comes from the env.
+- `scripts/set-webhook.mjs` (`npm run webhook`): `npm run webhook https://<deployment>` registers `<deployment>/api/telegram` with `secret_token` = `TELEGRAM_WEBHOOK_SECRET` and `allowed_updates` callback_query only; `--info` prints `getWebhookInfo`; `--delete` removes it. Nothing is hard-coded: the token comes from the env.
 
 Moving hosts: deploy, run `npm run webhook https://<new deployment>`, tap a button once to confirm. Do this only for the TEST bot until production cutover. At cutover: switch the live bot's webhook last, after the new site works, and keep the old URL ready to switch back (`--info` first to note the current URL).
 
@@ -56,9 +57,33 @@ Live: `scripts/backup.js` (JSON export via API) and `scripts/restore-sql.js`. Pr
 See README "Hosting portability". Short: Node 20+, `npm ci && npm run build`, run `node .next/standalone/server.js`, copy `public/` and `.next/static/`, set env vars, HTTPS, set webhook, point domain. Needs a Node.js capable Hostinger plan.
 
 ## 8. Cutover checklist (production)
-1. Freeze changes in live. 2. Export live data (pg_dump data-only or backup.js). 3. Create production DB, apply migrations 001..027 (019_grants.sql is part of that range and matters most if the DB is not Supabase). 4. Import data, verify row counts and shift totals against live. 5. Rebuild users (passwords cannot be copied across auth systems unless you export `auth.users` hashes: bcrypt hashes are portable). 6. Deploy app, run smoke test (order, session, close shift, receipt print). 7. Switch DNS and the Telegram webhook. 8. Keep live read-only for a week as fallback.
-**Do not forget `room_attach`:** on the production database, re-seed `app_secrets` name `room_attach` from the PRODUCTION bot token (double sha256 of 'room-attach|' + token, recipe in the header of `021_table_tabs.sql`). If it is missing or made from another token, every customer order silently returns `placed:false` and never attaches to tables or rooms.
+Rule: live stays untouched and working until the new site passes the smoke test. Nothing below is done by the build agent; each step is a person's decision. Revert point of the live repo: commit `1b94218` in Mtwlii/EVO-Caffe-Menu (live deploy + live Supabase + live bot stay as they are).
 
+**A. New Supabase project (production)**
+1. Create the project. Region near Cairo (Frankfurt is the closest). Note URL and the *publishable* (anon) key. The service_role key is never put in any env var of this app.
+2. Auth settings: **disable "Allow new users to sign up"** (staff are created by the admin with `staff_create`), disable anonymous sign-ins, keep email confirmations as is (staff emails are fake `@staff.evo.invalid`), set a password minimum of 8+ and turn on leaked-password protection if the plan has it, keep the default Auth rate limits.
+3. Data API: only the `public` schema exposed. Do not add other schemas.
+4. Apply migrations **in numeric order 001 → 034** (SQL editor, one file at a time, stop at the first error; every file is safe to re-run). 006/007 touch `auth.*`. 007 promotes `metwlii.dev@gmail.com` to admin: create that Auth user first (or edit the email in 006/007 before applying), then make sure `select * from staff_emails` shows role admin for it.
+5. Re-run the function-grant block at the end of `034_security_hardening.sql` after any later migration that adds functions.
+6. Seed the order-attach secret from the PRODUCTION bot token (recipe in the header of `021_table_tabs.sql`, double sha256 of `room-attach|<token>`). Missing or made from another token = every customer order silently returns `placed:false` and never reaches a table/room.
+7. Check: `select tablename from pg_tables where schemaname='public' and not rowsecurity;` returns no rows.
+
+**B. Data from live**
+1. Freeze changes in live (tell staff), run live `scripts/backup.js` (export_all) and keep the file.
+2. On the EMPTY new database: `node scripts/restore-sql.js evo-backup-YYYY-MM-DD.json > restore.sql`, rehearse first in a scratch schema (see the header of that script), then run it. It restores in foreign-key order and advances the id sequences. Live exports do not contain the newer tables (tables, other income, codes): that is expected.
+3. Verify counts and shift totals against live (sessions, sales, expenses per day for the last 30 days).
+4. Staff accounts: create each with `staff_create` and give out new passwords (live password hashes are not imported).
+
+**C. Hosting (Hostinger Node.js or any Node 20+ host)**
+1. `npm ci && npm run build` with the production `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` set at BUILD time (they are baked into the browser bundle and into the CSP `connect-src`). Run `node .next/standalone/server.js` (copy `public/` and `.next/static/` next to it). HTTPS on, behind the host proxy.
+2. Server env (panel, never in git): TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_WEBHOOK_SECRET (16+ random chars), ORDER_RATE_LIMIT, ORDER_GLOBAL_LIMIT, PUBLIC_BASE_URL.
+3. Bot: use the production bot token; `npm run webhook https://<new domain>` (registers the secret, callback_query only). Note the live webhook first with `--info` so it can be restored.
+4. Smoke test on the new domain before DNS: customer order (table and room, placed:true), status button tap, open/close a room, move room, close shift, receipt print, backup download, a cashier login (no admin tabs), a wrong-password login.
+5. Backups: schedule `scripts/backup.js` daily (dedicated admin user) and keep an offsite copy; do one full restore test into a scratch database and compare counts. Turn on Supabase daily backups/PITR if the plan allows.
+
+**D. Switch and rollback**
+1. Switch DNS, then the Telegram webhook (last). Keep the live deploy running read-only for a week.
+2. Rollback (any time in that week): point DNS back, `node scripts/set-webhook.mjs <live url>` with the live bot settings (or the noted `--info` values), tell staff to use the live app. Live data entered on the new system in the meantime would have to be re-entered or exported: decide the cutover moment so that nothing is entered in both systems. The code revert point is `1b94218`.
 
 ## 9. Changelog
 - Nov 27 2026 (M2): admin talks to Supabase through `src/shared/lib/supabase.ts` (fetch-only REST client: auth password grant + refresh, `/rest/v1`, `/rpc`). It is the single file to replace when leaving Supabase. Auth endpoints used: `/auth/v1/token` (password, refresh_token) and `PUT /auth/v1/user` (change own password). RPCs used: staff_role, staff_list, staff_create, staff_reset_password, staff_set_active, staff_delete, set_cashier_perms. Tables read/written: app_settings (key=config), settings_audit (read). Cashier usernames map to `<name>@staff.evo.invalid` emails (live convention).
@@ -84,3 +109,4 @@ See README "Hosting portability". Short: Node 20+, `npm ci && npm run build`, ru
 - M18: 032_income_codes_perms: tables money_codes and other_income; log_expense gets p_category (old 3-arg signature dropped); log_income, void_income (admin), money_code_save (codes_edit); shift_income_json and shift_totals (expected cash + other income); dashboard adds income and category breakdowns and checks reports_view; cancelled_tabs checks reports_view; room_rates writes need rates_edit; rooms updates need rooms_edit and the trigger rooms_cashier_guard limits a cashier to name/code; stock_moves/stock_counts reads need stock_reports; set_cashier_perms accepts income, rates_edit, rooms_edit, reports_view, stock_reports, codes_edit. Needs 014, 017, 024, 025, 031 first. Syntax-checked only. Old reports and frozen shift reports keep working (new fields are optional).
 - M19: 033_export_all_complete: export_all redefined with all tables (see README M19). Needs 017. Syntax-checked only. After a restore into an empty DB, identity sequences are not advanced: run `select setval(pg_get_serial_sequence('public.<table>','id'), (select max(id) from public.<table>))` for tables with identity ids (expenses, other_income, table_tabs, table_tab_items, money_codes, sales, sale_items...) before using the app.
   (M20: restore-sql.js now advances the identity sequences itself, no manual setval needed.)
+- M21: 034_security_hardening (staff-only reads of orders/session_audit/session_items, create_order size and flood limits, EXECUTE revoked from public/anon on all functions except the five customer ones, direct INSERT policy on session_items dropped). Webhook now requires TELEGRAM_WEBHOOK_SECRET, edits only TELEGRAM_CHAT_ID messages. Cutover checklist rewritten (section 8). See docs/SECURITY.md.

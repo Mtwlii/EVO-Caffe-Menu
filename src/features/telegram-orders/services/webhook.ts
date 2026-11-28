@@ -1,4 +1,8 @@
+import { timingSafeEqual } from 'node:crypto';
 import { parseStatusCallback, statusLine, withStatusLine } from '../lib/callback';
+
+/** Constant-time compare so the secret cannot be guessed byte by byte. */
+const sameSecret = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** Plain JSON response (no next/server import, so this module is unit-testable). */
 const reply = (body: unknown = { ok: true }, status = 200) =>
@@ -14,8 +18,10 @@ export async function handleTelegramUpdate(req: Request): Promise<Response> {
   if (req.method !== 'POST') return reply({ ok: false, error: 'method' }, 405);
   const token = process.env.TELEGRAM_BOT_TOKEN || '';
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
-  if (secret && (req.headers.get('x-telegram-bot-api-secret-token') || '') !== secret) return reply({ ok: false, error: 'secret' }, 401);
   if (!token) return reply(); // not configured: ack so Telegram stops retrying
+  // Fail closed: without a secret anyone could post forged taps (and make the bot edit messages). set-webhook.mjs registers the same secret.
+  if (!secret) return reply({ ok: false, error: 'webhook secret not configured' }, 503);
+  if (!sameSecret(req.headers.get('x-telegram-bot-api-secret-token') || '', secret)) return reply({ ok: false, error: 'secret' }, 401);
 
   const raw = await req.text();
   if (raw.length > 32000) return reply();
@@ -42,7 +48,9 @@ export async function handleTelegramUpdate(req: Request): Promise<Response> {
   } catch { done = false; }
 
   await tg('answerCallbackQuery', { callback_query_id: cq.id, text: done ? statusLine(cb.status) : 'الطلب ده مش متعرف عليه', show_alert: !done });
-  if (done && cq.message) {
+  // only touch messages in OUR group (a forged or forwarded update must not make the bot edit other chats)
+  const ours = String(process.env.TELEGRAM_CHAT_ID || '');
+  if (done && cq.message && ours && String(cq.message.chat?.id) === ours) {
     await tg('editMessageText', {
       chat_id: cq.message.chat && cq.message.chat.id,
       message_id: cq.message.message_id,

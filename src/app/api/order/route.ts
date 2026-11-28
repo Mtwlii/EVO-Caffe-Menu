@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { cleanOrder, MAX_BODY, s } from '@/features/telegram-orders';
+import { cleanOrder, clientKey, createLimiter, MAX_BODY, s } from '@/features/telegram-orders';
 
 // Port of live api/order.js. M7 adds: an order for a table or a room opens it when it is free
 // and lands on its bill automatically (migration 021). Env only, no hard-coded project: if the
 // Supabase env is missing the order still goes to Telegram untracked.
-const hits = new Map<string, number[]>(); // best-effort per-instance rate limit
-const WINDOW = 60000, MAX_HITS = Number(process.env.ORDER_RATE_LIMIT || 20);
+const limiter = createLimiter({ max: Number(process.env.ORDER_RATE_LIMIT || 20), globalMax: Number(process.env.ORDER_GLOBAL_LIMIT || 120) }); // best-effort, per instance
 const fail = (code: number, error: string) => NextResponse.json({ ok: false, error }, { status: code });
 
 export async function POST(req: Request) {
@@ -15,10 +14,9 @@ export async function POST(req: Request) {
   const host = req.headers.get('host') || '', origin = req.headers.get('origin') || '';
   if (origin && origin.replace(/^https?:\/\//, '') !== host) return fail(403, 'origin');
 
-  const ip = (req.headers.get('x-forwarded-for') || 'x').split(',')[0].trim(), now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW);
-  if (recent.length >= MAX_HITS) return fail(429, 'rate');
-  recent.push(now); hits.set(ip, recent);
+  // JSON only: a cross-site <form> cannot send this content type, and a cross-site fetch needs a CORS preflight we never answer
+  if (!(req.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return fail(415, 'type');
+  if (!limiter.take(clientKey(req.headers.get('x-forwarded-for')))) return fail(429, 'rate');
 
   const raw = await req.text();
   if (raw.length > MAX_BODY) return fail(413, 'size');
