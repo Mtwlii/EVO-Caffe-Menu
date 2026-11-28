@@ -9,13 +9,17 @@ function evoRestoreSql(d, schema) {
   var keys = Object.keys(d).filter(function (k) { return Array.isArray(d[k]); });
   var rest = keys.filter(function (k) { return ORDER.indexOf(k) < 0; });
   var out = ['-- EVO restore. Target schema: ' + schema, 'begin;'];
+  var withId = [];
   ORDER.concat(rest).forEach(function (t) {
     if (!Array.isArray(d[t]) || !d[t].length) return;
+    if (d[t][0] && Object.prototype.hasOwnProperty.call(d[t][0], 'id') && typeof d[t][0].id === 'number') withId.push(t);
     var arr = '$evo$' + JSON.stringify(d[t]) + '$evo$::jsonb';
     // export_all() leaves out orders.edit_key (a secret); give each restored order a fresh one.
     if (t === 'orders') arr = "(select jsonb_agg(e || jsonb_build_object('edit_key', md5(random()::text || clock_timestamp()::text))) from jsonb_array_elements(" + arr + ") e)";
     out.push('insert into ' + schema + '.' + t + ' overriding system value select * from jsonb_populate_recordset(null::' + schema + '.' + t + ', ' + arr + ');');
   });
+  // identity/serial ids were inserted explicitly: move each sequence past the highest restored id (skipped when the table has no sequence, e.g. a scratch copy)
+  if (withId.length) out.push("do $evo$ declare t text; sq text; begin foreach t in array array[" + withId.map(function (t) { return "'" + t + "'"; }).join(',') + "] loop sq := pg_get_serial_sequence('" + schema + ".' || t, 'id'); if sq is not null then execute format('select setval(%L, coalesce((select max(id) from " + schema + ".%I), 0) + 1, false)', sq, t); end if; end loop; end $evo$;");
   out.push('commit;');
   return out.join('\n');
 }
