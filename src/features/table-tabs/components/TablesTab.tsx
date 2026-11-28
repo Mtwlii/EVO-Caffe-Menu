@@ -43,7 +43,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
     <div className="room">
       <div className="r-top">
         <span className="r-name">{'ترابيزة ' + n + (tab?.customer_name ? ' - ' + tab.customer_name : '')}</span>
-        <span className={'r-state ' + (tab ? 'busy' : 'free')}>{tab ? 'مفتوحة' : 'فاضية'}</span>
+        <span className={'r-state ' + (tab ? 'busy' : 'free')}>{tab ? 'مشغولة' : 'فاضية'}</span>
       </div>
       {!tab ? (<>
         <div className="r-add">

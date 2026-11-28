@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { blockMessage, isBlocked, serverBlockMessage, useBusy } from '@/features/busy-status';
 import { useAdmin } from '@/features/admin-shell/context';
 import { closeShift, openShift, type Shift } from '../services/shifts';
 import { AuditModal } from './AuditModal';
@@ -12,15 +13,18 @@ export function ShiftBar({ shift, past, reload }: { shift: Shift | null; past: S
   const [report, setReport] = useState<{ title: string; rep: ShiftReport; id?: number } | null>(null);
   const [audit, setAudit] = useState(false);
   const canShift = can('shift');
+  const { busy: bz, reload: reloadBusy } = useBusy();
+  const blocked = isBlocked(bz), why = blockMessage(bz);
   const open = async () => { setBusy(true); try { await openShift(label.trim()); toast('الوردية اتفتحت'); reload(); } catch (e: any) { toast('فشل فتح الوردية: ' + e.message, true); } setBusy(false); };
-  const close = async () => { if (!shift) return; setBusy(true); try { const rep = await closeShift(); setReport({ title: 'تقفيل الوردية ' + (shift.label || ''), rep, id: shift.id }); reload(); } catch (e: any) { toast('فشل قفل الوردية: ' + e.message, true); } setBusy(false); };
+  const close = async () => { if (!shift) return; setBusy(true); try { if (blocked) { setBusy(false); return toast(why, true); } const rep = await closeShift(); setReport({ title: 'تقفيل الوردية ' + (shift.label || ''), rep, id: shift.id }); reload(); } catch (e: any) { toast('فشل قفل الوردية: ' + (serverBlockMessage(String(e.message)) || e.message), true); reloadBusy(); } setBusy(false); };
   const hm = (d: string) => new Date(d).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
   return (
     <>
+      {shift && blocked && <div className="shift-blocked" role="alert">{why}</div>}
       <div className="shift-bar">
         {shift ? (<>
           <span className="shift-on">{'وردية مفتوحة: ' + (shift.label || '#' + shift.id) + ' · من ' + hm(shift.opened_at)}</span>
-          <button className="btn small warn" disabled={!canShift || busy} title={canShift ? undefined : 'الأدمن قفل الصلاحية دي'} onClick={close}>قفل الوردية</button>
+          <button className="btn small warn" disabled={!canShift || busy || blocked} title={blocked ? why : canShift ? undefined : 'الأدمن قفل الصلاحية دي'} onClick={close}>قفل الوردية</button>
         </>) : (<>
           <input className="mini-in wide" list="shiftNames" placeholder="اسم الوردية (صباحية / مسائية...)" maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} />
           <button className="btn small" disabled={!canShift || busy} title={canShift ? undefined : 'الأدمن قفل الصلاحية دي'} onClick={open}>فتح وردية</button>

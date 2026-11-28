@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
+import { useBusy } from '@/features/busy-status';
 import { DrinkPicker } from '@/features/menu';
 import { isQueued } from '@/features/offline-queue';
 import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
@@ -10,7 +11,7 @@ import { createSale, loadSales, voidSale, type Sale } from '../services/sales';
 
 export function QuickSaleTab() {
   const { cfg, toast, can } = useAdmin();
-  const dt = useDiningTables();
+  const dt = useDiningTables(); const { busy: bz } = useBusy();
   const [kind, setKind] = useState<'takeaway' | 'table'>('takeaway');
   const [table, setTable] = useState<TableId | null>(null);
   const [name, setName] = useState('');
@@ -57,7 +58,7 @@ export function QuickSaleTab() {
         <div className="row">
           <select className="mini-s" aria-label="النوع" value={kind} onChange={(e) => setKind(e.target.value as 'takeaway' | 'table')}><option value="takeaway">تيك أواي</option><option value="table">ترابيزة</option></select>
         </div>
-        {kind === 'table' && <TablePicker tables={dt.active} table={table} name={name} onTable={setTable} onName={setName} />}
+        {kind === 'table' && <TablePicker busy={bz.tables} tables={dt.active} table={table} name={name} onTable={setTable} onName={setName} />}
         {kind === 'takeaway' && <input className="mini-in" maxLength={40} placeholder="اسم العميل (اختياري)" value={name} onChange={(e) => setName(e.target.value)} />}
         <div className="ops-emp">
           {cart.map((l) => (

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { blockMessage, blockers, busyCount, busyLabel, isBlocked, serverBlockMessage } from './busy';
+const b = { tables: [3, 5], rooms: [{ id: 1, name: 'غرفة 1' }, { id: 2, name: 'غرفة 2', carried: true }] };
+assert.equal(busyCount(b), 4);
+assert.equal(busyLabel(b), '٤ مشغول');
+assert.equal(busyLabel({ tables: [], rooms: [] }), 'كله فاضي');
+assert.equal(blockers(b).rooms.length, 1);
+assert.equal(isBlocked(b), true);
+assert.equal(isBlocked({ tables: [], rooms: [{ id: 2, name: 'x', carried: true }] }), false);
+assert.match(blockMessage(b), /ترابيزات: 3، 5/);
+assert.match(blockMessage(b), /غرف: غرفة 1/);
+assert.ok(!blockMessage(b).includes('غرفة 2'));
+assert.equal(blockMessage({ tables: [], rooms: [] }), '');
+assert.match(serverBlockMessage('close or cancel open accounts first: tables [3,5] rooms [غرفة 1]'), /ترابيزات: 3، 5 · غرف: غرفة 1/);
+assert.equal(serverBlockMessage('other error'), '');
+console.log('busy ok');

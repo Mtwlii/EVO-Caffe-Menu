@@ -1,0 +1,11 @@
+.busy-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#2fbf71;margin-inline-end:6px;vertical-align:middle}
+.busy-badge{display:inline-flex;align-items:center;font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px;background:#12301f;color:#9be8bd;border:1px solid #2fbf71}
+.busy-badge.on{background:#3a1114;color:#ffb3b8;border-color:#ff4d57}
+.busy-badge.on .busy-dot{background:#ff4d57;box-shadow:0 0 0 3px rgba(255,77,87,.25)}
+.r-state.busy{background:#3a1114!important;color:#ffb3b8!important;border:1px solid #ff4d57!important}
+.r-state.busy::before,.r-state.free::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px;background:#ff4d57}
+.r-state.free::before{background:#2fbf71}
+.tbl-btn.is-busy{border-color:#ff4d57!important;color:#ffb3b8}
+.tbl-btn.is-busy::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4d57;margin-inline-start:6px}
+.tbl-btn.is-free::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fbf71;margin-inline-start:6px}
+.shift-blocked{background:#3a1114;color:#ffb3b8;border:1px solid #ff4d57;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:700}

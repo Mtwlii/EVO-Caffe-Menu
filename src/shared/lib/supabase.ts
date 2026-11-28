@@ -41,6 +41,7 @@ export async function api<T = any>(path: string, init: RequestInit = {}): Promis
     throw e;
   }
 }
-export const rpc = <T = any>(fn: string, args: unknown = {}) => api<T>('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
+/** After any successful RPC (a write) the `evo:changed` event tells live indicators (busy count) to refresh. */
+export const rpc = <T = any>(fn: string, args: unknown = {}) => api<T>('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args) }).then((r) => { if (typeof window !== 'undefined') window.dispatchEvent(new Event('evo:changed')); return r; });
 export const publicGet = <T = any>(path: string) => raw(path, { token: KEY });
 export const login = (email: string, password: string) => raw('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) }) as Promise<Session>;
