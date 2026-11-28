@@ -10,3 +10,12 @@ import { shiftReportLines as srl } from './report';
   assert.ok(l.some((x) => String(x[0]).startsWith('[متفرقات] بيع دراع')));
   assert.ok(l.some((x) => String(x[0]).startsWith('[تشغيل] ثلج')));
 }
+// M22: carried-over lines
+{
+  const base = { sessions: 1, time_amount: 50, items_amount: 0, discount_amount: 0, service_amount: 0, total: 50 };
+  const r = shiftReportLines({ ...base, carried_in: { count: 2, total: 120 }, handed_over: [{ room: 'R3', minutes: 45, controllers: 2, subtotal: 60, deposit: 20, paused: true }] }, (c) => (c === 2 ? 'فردي' : 'زوجي'));
+  assert.ok(r.some((x) => x[0].includes('جاية من وردية') && x[0].includes('2') && x[1].includes('120')));
+  assert.ok(r.some((x) => x[0].includes('R3') && x[0].includes('متوقفة') && x[1].includes('مقدم 20')));
+  const none = shiftReportLines({ ...base, carried_in: { count: 0, total: 0 } }, () => '');
+  assert.ok(!none.some((x) => x[0].includes('جاية من وردية')));
+}

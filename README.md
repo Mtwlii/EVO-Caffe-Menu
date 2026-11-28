@@ -34,6 +34,7 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 - [x] M19 (bug B1): `export_all` (migration 033) now covers every table: added dining_tables, table_tabs, table_tab_items, other_income, money_codes, menu_overrides. Only app_secrets (hashes) and orders.edit_key are left out on purpose. `export-coverage.test.ts` fails if any migration creates a table missing from the latest export_all list: when you add a table, add it to export_all in a new migration. `scripts/restore-sql.js` restores the new tables in FK order and uses OVERRIDING SYSTEM VALUE for identity ids.
 - [x] M20: `restore-sql.js` ends with a block that moves each id sequence past the highest restored id (skipped for tables without a sequence, e.g. scratch schemas).
 - [x] M21 pre-production pass: security review in `docs/SECURITY.md` (findings table with severity and status), migration 034 (staff-only reads, create_order limits, EXECUTE revoked on all but 5 functions, direct session_items insert dropped), webhook fails closed and only edits our chat, order limiter hardened, offline queue bound to user/age/allow-list, security headers + CSP, cutover checklist rewritten in `docs/MIGRATION.md` section 8.
+- [x] M22 carry-over at shift close: the close-shift button offers 'نقلهم وقفل الوردية' when only rooms are open (open tables still block); migration 035 `close_shift(p_carry)`; sessions show 'جاية من وردية سابقة'; revenue is counted in the shift where the session finishes, the deposit stays in the shift that took it; both shift reports list the carried sessions; audit row `shift_carry`. Needs the `shift` permission plus `carry_over` (admin can switch it off per cashier).
 - [x] Text overrides: Settings > متقدم, one `old=>new` per line, stored in app_settings.value.labels, applied in the admin pages only (hook features/admin-shell/hooks/useLabelSwap.ts, logic in features/settings/lib/labels.ts, unit test). The word 'جنيه' is swapped for the configured currency
 
 ## Roadmap
@@ -113,6 +114,7 @@ Full findings table and status: `docs/SECURITY.md`. Summary: RLS on every table,
 - `/api/telegram` GET is only a deployed-check; the real endpoint needs a POST from Telegram.
 - A button does nothing and the toast shows an RPC name: the RPC is missing or RLS blocks the role; check Supabase logs.
 - Sale fails with 'function create_sale ... does not exist' or ignores the name: migration 018 not applied to that Supabase project.
+- Close shift refuses with open tables: carry-over only covers rooms; close or cancel the table tickets first. The carry button not showing means the cashier's `carry_over` permission is off.
 - Sale says 'no open shift': open a shift in the rooms tab first.
 - Customer menu shows the old static menu: DB empty or unreachable (by design it falls back); check menu_items has rows and the browser network tab.
 - /order says link invalid: id/key missing from the URL.

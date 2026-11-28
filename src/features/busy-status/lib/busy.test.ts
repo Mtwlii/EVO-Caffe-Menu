@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { blockMessage, blockers, busyCount, busyLabel, isBlocked, serverBlockMessage } from './busy';
+import { blockMessage, blockers, busyCount, busyLabel, canOfferCarry, carryMessage, isBlocked, serverBlockMessage } from './busy';
 const b = { tables: [3, 5], rooms: [{ id: 1, name: 'غرفة 1' }, { id: 2, name: 'غرفة 2', carried: true }] };
 assert.equal(busyCount(b), 4);
 assert.equal(busyLabel(b), '٤ مشغول');
@@ -19,3 +19,10 @@ import assert2 from 'node:assert/strict';
 assert2.equal(_hint({ tables: [], rooms: [] }), '');
 assert2.ok(_hint({ tables: [], rooms: [{ id: 10, name: 'غرفة 10', carried: false }] }).startsWith('فيه حسابات مفتوحة: غرف: غرفة 10'));
 assert2.equal(_hint({ tables: [], rooms: [{ id: 1, name: 'غرفة 1', carried: true }] }), '');
+// M22: carry-over offer only when rooms are the sole blocker
+assert.equal(canOfferCarry(b), false, 'open tables still block');
+assert.equal(canOfferCarry({ tables: [], rooms: [{ id: 1, name: 'غرفة 1' }] }), true);
+assert.equal(canOfferCarry({ tables: [], rooms: [{ id: 2, name: 'غرفة 2', carried: true }] }), false, 'already carried: nothing to offer');
+assert.equal(canOfferCarry({ tables: [], rooms: [] }), false);
+assert.ok(carryMessage({ tables: [], rooms: [{ id: 1, name: 'غرفة 1' }, { id: 2, name: 'غرفة 2', carried: true }] }).includes('غرفة 1'));
+assert.ok(!carryMessage({ tables: [], rooms: [{ id: 1, name: 'غرفة 1' }, { id: 2, name: 'غرفة 2', carried: true }] }).includes('غرفة 2'));

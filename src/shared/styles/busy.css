@@ -10,3 +10,6 @@
 .tbl-btn.is-free::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fbf71;margin-inline-start:6px}
 .shift-blocked{background:#3a1114;color:#ffb3b8;border:1px solid #ff4d57;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:700}
 .shift-hint{background:#3a3211;color:#ffe9a3;border:1px solid #d9b441;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:600}
+.shift-carry{background:#10283a;color:#bfe3ff;border:1px solid #3d8fd1;border-radius:10px;padding:10px;margin:6px 0;font-weight:600;line-height:1.7}
+.shift-carry-btns{display:flex;gap:8px;margin-top:8px}
+.r-carried{background:#10283a;color:#bfe3ff;border:1px solid #3d8fd1;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700}

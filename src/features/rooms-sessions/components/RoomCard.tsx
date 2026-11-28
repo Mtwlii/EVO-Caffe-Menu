@@ -97,6 +97,7 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
       <div className="r-top">
         <span className="r-name">{room.name + ' (' + typeLabel(type) + ')' + (isVip ? ' ⭐ VIP' : '')}</span>
         <span className="r-today" title="جلسات اتفتحت النهارده">{'عداد النهارده: ' + today}</span>
+        {ses && ses.carried_from_shift != null && <span className="r-carried" title="الجلسة بدأت في وردية قبل الحالية، وحسابها هيتحسب في الوردية اللي بتخلص فيها">{'جاية من وردية سابقة'}</span>}
         <span className={'r-state ' + (ses ? (ses.paused_at ? 'paused' : 'busy') : 'free')}>{ses ? (ses.paused_at ? 'متوقفة' : 'مشغولة') : 'فاضية'}</span>
       </div>
       <label className="chk r-vipchk" title={!can('vip') ? 'الأدمن قفل الصلاحية دي' : ses?.paused_at ? 'كمّل الجلسة الأول' : undefined}>

@@ -9,6 +9,10 @@ export const blockers = (b: Busy): Busy => ({ tables: b.tables, rooms: b.rooms.f
 export const isBlocked = (b: Busy) => { const x = blockers(b); return x.tables.length + x.rooms.length > 0; };
 const AR = '٠١٢٣٤٥٦٧٨٩';
 export const arNum = (n: number) => String(n).replace(/\d/g, (d) => AR[Number(d)]);
+/** Closing can offer "carry the open rooms to the next shift" only when rooms are the ONLY blocker (open table tickets still block). */
+export const canOfferCarry = (b: Busy): boolean => { const x = blockers(b); return x.tables.length === 0 && x.rooms.length > 0; };
+/** Text of the carry-over confirmation. */
+export const carryMessage = (b: Busy): string => 'فيه غرف لسه شغالة: ' + blockers(b).rooms.map((r) => r.name).join('، ') + '. تنقلهم للوردية الجاية وتقفل؟ الحساب هيتحسب في الوردية اللي بتخلص فيها، والمقدم يفضل في وردية استلامه.';
 /** Header text, e.g. "٣ مشغول" (0 -> "كله فاضي"). */
 export const busyLabel = (b: Busy) => (busyCount(b) ? arNum(busyCount(b)) + ' مشغول' : 'كله فاضي');
 /** Arabic message that lists what is still open. Empty string when nothing blocks. */
