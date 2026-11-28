@@ -4,7 +4,7 @@ import { callOrQueue } from '@/features/offline-queue';
 import { rkey, type Rates, type Segment, type SessionItem } from '../lib/billing';
 
 export interface Room { id: number; name: string; code?: string | null; room_type?: string; vip?: boolean; sort?: number; active?: boolean }
-export interface RoomSession { id: string; room_id: number; room_type?: string; started_at: string; paused_at?: string | null; ended_at?: string | null; deposit_amount?: number; carried_over?: boolean }
+export interface RoomSession { id: string; room_id: number; room_type?: string; started_at: string; paused_at?: string | null; ended_at?: string | null; deposit_amount?: number; carried_over?: boolean; /** opened by a customer order: the cashier still has to pick the controller count (migration 023) */ pending_controllers?: boolean }
 export interface RoomsData { rooms: Room[]; open: RoomSession[]; rates: Rates; shift: Shift | null; past: Shift[]; segs: Segment[]; items: SessionItem[]; /** set when shown from the saved copy because there is no network */ cachedAt?: number }
 const CACHE = 'evo-rooms-cache';
 
@@ -35,6 +35,8 @@ async function loadRoomsLive(): Promise<RoomsData> {
 export const uid = () => crypto.randomUUID();
 export const startSession = (roomId: number, controllers: number) => rpc('start_room_session', { p_room_id: roomId, p_controllers: controllers });
 export const switchControllers = (sessionId: string, to: number) => rpc('switch_session_controllers', { p_session_id: sessionId, p_controllers: to });
+/** The cashier's answer to an order-opened room: reprices the running segment and clears the pending flag. */
+export const confirmControllers = (sessionId: string, n: number) => rpc('confirm_session_controllers', { p_session_id: sessionId, p_controllers: n });
 export const pauseResume = (sessionId: string, resume: boolean) => rpc(resume ? 'resume_session' : 'pause_session', { p_session_id: sessionId });
 export const setDeposit = (sessionId: string, amount: number) => rpc('set_session_deposit', { p_session_id: sessionId, p_amount: Math.min(Math.max(amount, 0), 100000) });
 export const carryOver = (sessionId: string) => rpc('carry_over_session', { p_session_id: sessionId });
