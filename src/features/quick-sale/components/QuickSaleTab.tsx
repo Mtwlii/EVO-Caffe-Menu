@@ -9,8 +9,8 @@ import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
 import { TablePicker, tableLabel, useDiningTables, type TableId } from '@/features/tables';
 import { addLine, cartTotal, changeQty, discountOf, validateSale, type CartLine, type DiscKind } from '../lib/sale';
 import { createSale, loadSales, voidSale, type Sale } from '../services/sales';
-import { currency } from '@/shared/lib/format';
-import { T } from '@/shared/i18n';
+import { currency, currencyV } from '@/shared/lib/format';
+import { T, TV } from '@/shared/i18n';
 
 export function QuickSaleTab() {
   const { cfg, toast, can } = useAdmin();
@@ -41,9 +41,9 @@ export function QuickSaleTab() {
     try {
       const res = await createSale({ kind, table, customer: name, lines: cart, disc, discVal: parseInt(dv, 10) || 0, note });
       if (isQueued(res)) toast(T('أوفلاين: البيع اتحفظ وهيتسجّل لما النت يرجع'), true); else toast(T('اتسجل البيع'));
-      const tt: [string, string, 'total'?][] = snapDisc ? [[T('المجموع'), snapTotal + ' ' + currency()], [T('الخصم'), '− ' + snapDisc + ' ' + currency()]] : [];
-      tt.push([T('الإجمالي'), snapTotal - snapDisc + ' ' + currency(), 'total']);
-      setRc({ place: kind === 'table' ? T('ترابيزة ') + table : T('تيك أواي'), customerName: snapName || undefined, meta: [[T('الوقت'), stamp()]], lines: snap.map((l) => [l.qty + ' × ' + l.name, l.qty * l.price + ' ' + currency()]), totals: tt });
+      const tt: [string, string, 'total'?][] = snapDisc ? [[TV('المجموع'), snapTotal + ' ' + currencyV()], [TV('الخصم'), '− ' + snapDisc + ' ' + currencyV()]] : [];
+      tt.push([TV('الإجمالي'), snapTotal - snapDisc + ' ' + currencyV(), 'total']);
+      setRc({ place: kind === 'table' ? TV('ترابيزة ') + table : TV('تيك أواي'), customerName: snapName || undefined, meta: [[TV('الوقت'), stamp()]], lines: snap.map((l) => [l.qty + ' × ' + l.name, l.qty * l.price + ' ' + currencyV()]), totals: tt });
       setCart([]); setName(''); setDv(''); setNote(''); setTable(null); setReset((x) => x + 1); load();
     } catch (e: any) { if (/no open shift/i.test(String(e.message))) setNoShift(true); else toast(T('فشل: ') + e.message, true); }
     setBusy(false);

@@ -8,8 +8,8 @@ import { digits, fmtDur, needsControllerConfirm, rkey, sessionTotals, type AdjKi
 import { timeBreakdown, timeReceiptLines } from '../lib/receipt';
 import * as svc from '../services/rooms';
 import type { CloseReport, Room, RoomSession } from '../services/rooms';
-import { currency } from '@/shared/lib/format';
-import { T } from '@/shared/i18n';
+import { currency, currencyV } from '@/shared/lib/format';
+import { T, TV } from '@/shared/i18n';
 
 function Adj({ label, kind, val, setKind, setVal, disabled }: { label: string; kind: AdjKind; val: string; setKind: (k: AdjKind) => void; setVal: (v: string) => void; disabled?: boolean }) {
   return (<>
@@ -19,7 +19,7 @@ function Adj({ label, kind, val, setKind, setVal, disabled }: { label: string; k
 }
 
 export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, segs, items, rates, reload }: { room: Room; ses?: RoomSession; today?: number; freeRooms?: Room[]; names?: Record<number, string>; segs: Segment[]; items: SessionItem[]; rates: Rates; reload: () => void }) {
-  const { role, can, typeIds, typeLabel, tierLabel, toast, cfg } = useAdmin();
+  const { role, can, typeIds, typeLabel, tierLabel, tierLabelV, toast, cfg } = useAdmin();
   const type = room.room_type || typeIds[0];
   const sSegs = useMemo(() => (ses ? segs.filter((g) => g.session_id === ses.id) : []), [segs, ses]);
   const { items: queued } = useQueue();
@@ -49,19 +49,19 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
   const ms = sSegs.reduce((a, g) => a + (g.ended_at ? new Date(g.ended_at).getTime() : now) - new Date(g.started_at).getTime(), 0);
   const deposit = ses?.deposit_amount || 0;
 
-  const placeOf = (g: { room_id: number | null; room_type: string }) => (g.room_id != null ? names[g.room_id] || T('غرفة ') + g.room_id : room.name) + ' (' + typeLabel(g.room_type || type) + ')';
+  const placeOf = (g: { room_id: number | null; room_type: string }) => (g.room_id != null ? names[g.room_id] || TV('غرفة ') + g.room_id : room.name) + ' (' + typeLabel(g.room_type || type) + ')';
   /** Running account as a receipt marked preview: nothing is saved or changed. */
   const makePreview = () => {
     if (!ses || !totals) return;
     const endAt = Date.now(); const m = Math.round(ms / 60000);
-    const lines: ReceiptData['lines'] = timeReceiptLines(timeBreakdown(sSegs, ses.room_type || type, rates, endAt, Math.round(totals.timeCost), m), tierLabel, placeOf);
-    sItems.filter((x) => !x.voided_at).forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' ' + currency()]));
-    const tt: ReceiptData['totals'] = totals.discount || totals.service ? [[T('المجموع'), Math.round(totals.timeCost) + totals.itemsCost + ' ' + currency()]] : [];
-    if (totals.discount) tt.push([T('خصم على وقت الجهاز'), '− ' + totals.discount + ' ' + currency()]);
-    if (totals.service) tt.push([T('الخدمة'), '+ ' + totals.service + ' ' + currency()]);
-    tt.push([T('الإجمالي حتى الآن'), totals.total + ' ' + currency(), 'total']);
-    if (deposit) { tt.push([T('مدفوع مقدم'), '− ' + deposit + ' ' + currency()]); tt.push([T('الباقي'), totals.total - deposit + ' ' + currency(), 'total']); }
-    setPreview({ preview: true, place: room.name + ' (' + typeLabel(type) + ')', meta: [[T('من'), stamp(new Date(ses.started_at))], [T('لحد دلوقتي'), stamp(new Date(endAt))], ...(ses.client_name ? [[T('العميل'), ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [[T('عدد العملاء'), String(ses.clients)] as [string, string]] : [])], lines, totals: tt });
+    const lines: ReceiptData['lines'] = timeReceiptLines(timeBreakdown(sSegs, ses.room_type || type, rates, endAt, Math.round(totals.timeCost), m), tierLabelV, placeOf);
+    sItems.filter((x) => !x.voided_at).forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' ' + currencyV()]));
+    const tt: ReceiptData['totals'] = totals.discount || totals.service ? [[TV('المجموع'), Math.round(totals.timeCost) + totals.itemsCost + ' ' + currencyV()]] : [];
+    if (totals.discount) tt.push([TV('خصم على وقت الجهاز'), '− ' + totals.discount + ' ' + currencyV()]);
+    if (totals.service) tt.push([TV('الخدمة'), '+ ' + totals.service + ' ' + currencyV()]);
+    tt.push([TV('الإجمالي حتى الآن'), totals.total + ' ' + currencyV(), 'total']);
+    if (deposit) { tt.push([TV('مدفوع مقدم'), '− ' + deposit + ' ' + currencyV()]); tt.push([TV('الباقي'), totals.total - deposit + ' ' + currencyV(), 'total']); }
+    setPreview({ preview: true, place: room.name + ' (' + typeLabel(type) + ')', meta: [[TV('من'), stamp(new Date(ses.started_at))], [TV('لحد دلوقتي'), stamp(new Date(endAt))], ...(ses.client_name ? [[TV('العميل'), ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [[TV('عدد العملاء'), String(ses.clients)] as [string, string]] : [])], lines, totals: tt });
   };
   const rateNote = (toId: number) => { const to = freeRooms.find((x) => x.id === toId); if (!to || !openSeg) return ''; const tt = to.room_type || typeIds[0]; if (tt === type) return ''; const c = openSeg.controllers, v = !!openSeg.vip; return T('السعر هيتغير: ') + typeLabel(type) + ' ' + (rates[rkey(type, c, v)] || 0) + ' ← ' + typeLabel(tt) + ' ' + (rates[rkey(tt, c, v)] || 0) + ' ' + currency() + T('/ساعة. الوقت اللي فات يفضل بسعر الغرفة القديمة.'); };
   const closeNow = async () => {
@@ -74,14 +74,14 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
       const rep: CloseReport = isQueued(res) ? { minutes: Math.round(ms / 60000), time_amount: tt0.timeCost, items_amount: tt0.itemsCost, discount_amount: tt0.discount, service_amount: tt0.service, total: tt0.total, deposit: dep0, remaining: tt0.total - dep0 } : res;
       if (isQueued(res)) toast(T('أوفلاين: الحساب اتحسب على الجهاز وهيتسجّل لما النت يرجع'), true);
       const endAt = Date.now();
-      const lines: ReceiptData['lines'] = timeReceiptLines(timeBreakdown(rcSegs, ses.room_type || type, rates, endAt, rep.time_amount, rep.minutes), tierLabel, placeOf);
-      rcItems.forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' ' + currency()]));
-      const tt: ReceiptData['totals'] = rep.discount_amount || rep.service_amount ? [[T('المجموع'), rep.time_amount + rep.items_amount + ' ' + currency()]] : [];
-      if (rep.discount_amount) tt.push([T('خصم على وقت الجهاز'), '− ' + rep.discount_amount + ' ' + currency()]);
-      if (rep.service_amount) tt.push([T('الخدمة'), '+ ' + rep.service_amount + ' ' + currency()]);
-      tt.push([T('الإجمالي'), rep.total + ' ' + currency(), 'total']);
-      if (rep.deposit) { tt.push([T('مدفوع مقدم'), '− ' + rep.deposit + ' ' + currency()]); tt.push(rep.remaining < 0 ? [T('مستحق للعميل (استرداد)'), Math.abs(rep.remaining) + ' ' + currency(), 'total'] : [T('الباقي'), rep.remaining + ' ' + currency(), 'total']); }
-      setBill({ rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [[T('من'), stamp(startedAt)], [T('إلى'), stamp(new Date(endAt))], ...(ses.client_name ? [[T('العميل'), ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [[T('عدد العملاء'), String(ses.clients)] as [string, string]] : []), ...(rcSegs.some((g) => g.vip) ? [[T('النوع'), 'VIP'] as [string, string]] : [])], lines, totals: tt } });
+      const lines: ReceiptData['lines'] = timeReceiptLines(timeBreakdown(rcSegs, ses.room_type || type, rates, endAt, rep.time_amount, rep.minutes), tierLabelV, placeOf);
+      rcItems.forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' ' + currencyV()]));
+      const tt: ReceiptData['totals'] = rep.discount_amount || rep.service_amount ? [[TV('المجموع'), rep.time_amount + rep.items_amount + ' ' + currencyV()]] : [];
+      if (rep.discount_amount) tt.push([TV('خصم على وقت الجهاز'), '− ' + rep.discount_amount + ' ' + currencyV()]);
+      if (rep.service_amount) tt.push([TV('الخدمة'), '+ ' + rep.service_amount + ' ' + currencyV()]);
+      tt.push([TV('الإجمالي'), rep.total + ' ' + currencyV(), 'total']);
+      if (rep.deposit) { tt.push([TV('مدفوع مقدم'), '− ' + rep.deposit + ' ' + currencyV()]); tt.push(rep.remaining < 0 ? [TV('مستحق للعميل (استرداد)'), Math.abs(rep.remaining) + ' ' + currencyV(), 'total'] : [TV('الباقي'), rep.remaining + ' ' + currencyV(), 'total']); }
+      setBill({ rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [[TV('من'), stamp(startedAt)], [TV('إلى'), stamp(new Date(endAt))], ...(ses.client_name ? [[TV('العميل'), ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [[TV('عدد العملاء'), String(ses.clients)] as [string, string]] : []), ...(rcSegs.some((g) => g.vip) ? [[TV('النوع'), 'VIP'] as [string, string]] : [])], lines, totals: tt } });
       reload();
     } catch (e: any) { toast(T('فشل الإنهاء: ') + e.message, true); }
     setBusy(false);
@@ -193,7 +193,7 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
       </>)}
 
       {preview && <ReceiptModal data={preview} cfg={cfg} onClose={() => setPreview(null)} />}
-      {bill && !receipt && <BillModal title={T('حساب ') + room.name} lines={billLines(bill.rep)} onClose={() => setBill(null)} extra={<button className="btn ghost" onClick={() => setReceipt(bill.receipt)}>{T('اطبع الإيصال')}</button>} />}
+      {bill && !receipt && <BillModal title={TV('حساب ') + room.name} lines={billLines(bill.rep)} onClose={() => setBill(null)} extra={<button className="btn ghost" onClick={() => setReceipt(bill.receipt)}>{TV('اطبع الإيصال')}</button>} />}
       {receipt && <ReceiptModal data={receipt} cfg={cfg} onClose={() => { setReceipt(null); setBill(null); }} />}
     </div>
   );
