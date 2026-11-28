@@ -57,6 +57,8 @@ See README "Hosting portability". Short: Node 20+, `npm ci && npm run build`, ru
 
 ## 8. Cutover checklist (production)
 1. Freeze changes in live. 2. Export live data (pg_dump data-only or backup.js). 3. Create production DB, apply migrations 001..023 (019_grants.sql is part of that range and matters most if the DB is not Supabase). 4. Import data, verify row counts and shift totals against live. 5. Rebuild users (passwords cannot be copied across auth systems unless you export `auth.users` hashes: bcrypt hashes are portable). 6. Deploy app, run smoke test (order, session, close shift, receipt print). 7. Switch DNS and the Telegram webhook. 8. Keep live read-only for a week as fallback.
+**Do not forget `room_attach`:** on the production database, re-seed `app_secrets` name `room_attach` from the PRODUCTION bot token (double sha256 of 'room-attach|' + token, recipe in the header of `021_table_tabs.sql`). If it is missing or made from another token, every customer order silently returns `placed:false` and never attaches to tables or rooms.
+
 
 ## 9. Changelog
 - Nov 27 2026 (M2): admin talks to Supabase through `src/shared/lib/supabase.ts` (fetch-only REST client: auth password grant + refresh, `/rest/v1`, `/rpc`). It is the single file to replace when leaving Supabase. Auth endpoints used: `/auth/v1/token` (password, refresh_token) and `PUT /auth/v1/user` (change own password). RPCs used: staff_role, staff_list, staff_create, staff_reset_password, staff_set_active, staff_delete, set_cashier_perms. Tables read/written: app_settings (key=config), settings_audit (read). Cashier usernames map to `<name>@staff.evo.invalid` emails (live convention).

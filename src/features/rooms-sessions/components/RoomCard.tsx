@@ -4,7 +4,7 @@ import { DrinkPicker } from '@/features/menu';
 import { ReceiptModal, BillModal, stamp, type ReceiptData } from '@/features/receipts';
 import { useAdmin } from '@/features/admin-shell/context';
 import { isQueued, useQueue } from '@/features/offline-queue';
-import { digits, fmtDur, rkey, sessionTotals, type AdjKind, type Rates, type Segment, type SessionItem } from '../lib/billing';
+import { digits, fmtDur, needsControllerConfirm, rkey, sessionTotals, type AdjKind, type Rates, type Segment, type SessionItem } from '../lib/billing';
 import * as svc from '../services/rooms';
 import type { CloseReport, Room, RoomSession } from '../services/rooms';
 
@@ -91,6 +91,12 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
       <div className="muted small-note">{'السعر دلوقتي' + (isVip ? ' (VIP)' : '') + ': ' + tierLabel(2) + ' ' + (rates[rkey(type, 2, isVip)] || 0) + ' / ' + tierLabel(4) + ' ' + (rates[rkey(type, 4, isVip)] || 0) + ' جنيه في الساعة · كود الطلب: ' + (room.code || '—')}</div>
 
       {ses && totals ? (<>
+        {needsControllerConfirm(ses) && (
+          <div className="r-pending" role="alert" style={{ background: '#fff3bf', color: '#5c4400', border: '2px solid #f0b400', borderRadius: 10, padding: 10, margin: '6px 0' }}>
+            <div><b>⚠ الغرفة اتفتحت من طلب عميل</b></div>
+            <div className="small-note">الكاشير يحدد: فردي ولا زوجي؟ (لحد ما تختار بيتحسب فردي)</div>
+            <div className="row">{[2, 4].map((c) => <button key={c} className="btn small" disabled={busy || !can('tier')} onClick={() => run(() => svc.confirmControllers(ses.id, c), 'اتأكد: ' + tierLabel(c), 'فشل التأكيد')}>{tierLabel(c)}</button>)}</div>
+          </div>)}
         <div className="r-timer">{fmtDur(ms) + (openSeg ? ' · ' + tierLabel(openSeg.controllers) + (openSeg.vip ? ' · VIP' : '') : ' · ⏸ متوقفة' + (isVip ? ' · VIP' : ''))}</div>
         <div className="r-bill">{'الوقت: ' + Math.round(totals.timeCost) + ' + الأصناف: ' + totals.itemsCost + (totals.discount ? ' − خصم ' + totals.discount : '') + (totals.service ? ' + خدمة ' + totals.service : '') + ' = ' + totals.total + ' جنيه' + (deposit ? ' · مدفوع مقدم ' + deposit + ' · الباقي ' + Math.max(totals.total - deposit, 0) : '')}</div>
         <button className="btn small ghost" {...gate('tier')} disabled={busy || !can('tier') || !openSeg} onClick={() => { const to = openSeg && openSeg.controllers === 2 ? 4 : 2; run(() => svc.switchControllers(ses.id, to), 'اتحولت لـ ' + tierLabel(to), 'فشل التحويل'); }}>{'حوّل لـ ' + tierLabel(openSeg && openSeg.controllers === 2 ? 4 : 2)}</button>

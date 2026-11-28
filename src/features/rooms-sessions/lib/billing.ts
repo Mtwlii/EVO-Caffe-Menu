@@ -38,3 +38,5 @@ export function fmtDur(ms: number): string {
   return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
 }
 export const digits = (s: string): number[] => (String(s).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).match(/\d+/g) || []).map(Number);
+/** True while an order-opened session still waits for the cashier to pick فردي/زوجي (migration 023 flag). */
+export const needsControllerConfirm = (ses?: { pending_controllers?: boolean; ended_at?: string | null } | null): boolean => !!ses && !!ses.pending_controllers && !ses.ended_at;

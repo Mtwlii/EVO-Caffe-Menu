@@ -18,3 +18,8 @@ assert.equal(t.total, Math.round(120 - 12 + 5));
 assert.equal(fmtDur(3725000), '1:02:05'); assert.equal(fmtDur(65000), '01:05');
 assert.deepEqual(digits('٣٠ جنيه'), [30]);
 console.log('billing ok');
+import { needsControllerConfirm } from './billing';
+assert.equal(needsControllerConfirm({ pending_controllers: true }), true);
+assert.equal(needsControllerConfirm({ pending_controllers: false }), false);
+assert.equal(needsControllerConfirm({ pending_controllers: true, ended_at: 'x' }), false);
+assert.equal(needsControllerConfirm(undefined), false);
