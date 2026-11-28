@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cleanOrder, MAX_BODY, s } from '@/features/telegram-orders';
 
-// Port of live api/order.js. Env only, no hard-coded project: if Supabase env is missing the order still goes to Telegram untracked.
+// Port of live api/order.js. M7 adds: an order for a table or a room opens it when it is free
+// and lands on its bill automatically (migration 021). Env only, no hard-coded project: if the
+// Supabase env is missing the order still goes to Telegram untracked.
 const hits = new Map<string, number[]>(); // best-effort per-instance rate limit
 const WINDOW = 60000, MAX_HITS = Number(process.env.ORDER_RATE_LIMIT || 20);
 const fail = (code: number, error: string) => NextResponse.json({ ok: false, error }, { status: code });
@@ -37,10 +39,6 @@ export async function POST(req: Request) {
       if (cj[0]?.value) { brandName = s(cj[0].value.brand?.name, 40) || brandName; cur = s(cj[0].value.currency, 12) || cur; }
     } catch {}
   }
-  const text = ['🧾 طلب جديد من ' + brandName, o.type + ' رقم: ' + o.num];
-  if (o.who) text.push('الاسم: ' + o.who);
-  text.push('', o.lines.join('\n'), '', 'الإجمالي: ' + o.total + ' ' + cur);
-  if (o.note) text.push('ملاحظات: ' + o.note);
 
   let tracked = false;
   if (o.id && SUPA_URL && SUPA_KEY) {
@@ -49,12 +47,29 @@ export async function POST(req: Request) {
       tracked = r.ok;
     } catch {}
   }
-  if (o.type === 'غرفة' && SUPA_URL && SUPA_KEY) {
+
+  // Auto-open + attach: table 1..15 ticket, or the room session (opened with 2 controllers when free).
+  let placed = '';
+  if (SUPA_URL && SUPA_KEY) {
     try { // secret derived from the bot token, same scheme as live (server only)
       const secret = createHash('sha256').update('room-attach|' + token).digest('hex');
-      await rpc('attach_order_to_room', { p_code: o.num, p_order_id: o.id, p_secret: secret, p_items: o.items.map((x) => ({ name: x.name, price: x.price, qty: x.qty })) });
+      const items = o.items.map((x) => ({ name: x.name, price: x.price, qty: x.qty }));
+      const room = o.type === 'غرفة';
+      const r = await rpc(room ? 'attach_order_to_room' : 'attach_order_to_table',
+        room ? { p_code: o.num, p_order_id: o.id, p_secret: secret, p_items: items }
+             : { p_num: o.num, p_order_id: o.id, p_secret: secret, p_items: items });
+      const j: any = r.ok ? await r.json().catch(() => null) : null;
+      if (j?.attached) placed = room
+        ? '✅ اتضاف على غرفة ' + o.num + (j.opened ? ' (الجلسة اتفتحت)' : '')
+        : '✅ اتضاف على ترابيزة ' + o.num + (j.opened ? ' (اتفتحت)' : '');
     } catch {}
   }
+
+  const text = ['🧾 طلب جديد من ' + brandName, o.type + ' رقم: ' + o.num];
+  if (o.who) text.push('الاسم: ' + o.who);
+  text.push('', o.lines.join('\n'), '', 'الإجمالي: ' + o.total + ' ' + cur);
+  if (o.note) text.push('ملاحظات: ' + o.note);
+  if (placed) text.push('', placed);
 
   const msg: Record<string, unknown> = { chat_id: chat, text: text.join('\n') };
   if (tracked) msg.reply_markup = { inline_keyboard: [[
@@ -65,6 +80,6 @@ export async function POST(req: Request) {
     const moved = j?.parameters?.migrate_to_chat_id;
     if (!r.ok && moved) { r = await post(moved); j = await r.json().catch(() => ({})); }
     if (!r.ok) return NextResponse.json({ ok: false, error: 'telegram', code: r.status, detail: s(j.description, 80) }, { status: 502 });
-    return NextResponse.json({ ok: true, tracked, id: tracked ? o.id : null });
+    return NextResponse.json({ ok: true, tracked, id: tracked ? o.id : null, placed: !!placed });
   } catch (e: any) { return NextResponse.json({ ok: false, error: 'network', detail: s(e?.message, 80) }, { status: 502 }); }
 }

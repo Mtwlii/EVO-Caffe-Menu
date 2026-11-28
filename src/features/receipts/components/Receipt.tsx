@@ -1,6 +1,8 @@
 'use client';
+import { useState } from 'react';
 import type { AppConfig } from '@/features/settings';
 import type { ReceiptData } from '../types';
+import { billText, waPhone, waUrl } from '../lib/wa';
 
 export function ReceiptPaper({ data, cfg }: { data: ReceiptData; cfg: AppConfig }) {
   const logo = cfg.receipt.logo && /^data:image\/png;base64,/.test(String(cfg.receipt.logo_img || '')) ? String(cfg.receipt.logo_img) : null;
@@ -24,11 +26,36 @@ export function ReceiptPaper({ data, cfg }: { data: ReceiptData; cfg: AppConfig 
   );
 }
 
+/** Optional: type the customer's number and send the bill on WhatsApp (wa.me link, no API, nothing stored). */
+function WhatsAppBill({ data, cfg }: { data: ReceiptData; cfg: AppConfig }) {
+  const [phone, setPhone] = useState('');
+  const [err, setErr] = useState('');
+  const thanks = String(cfg.receipt.wa_thanks ?? '');
+  const send = () => {
+    const p = waPhone(phone);
+    if (!p) { setErr('رقم مش صح. مثال: 01012345678'); return; }
+    setErr('');
+    window.open(waUrl(p, billText(data, { brand: cfg.brand.name, thanks })), '_blank', 'noopener');
+  };
+  return (
+    <div className="wa-box">
+      <div className="name">إرسال الحساب على واتساب (اختياري)</div>
+      <div className="r-add">
+        <input className="mini-in" inputMode="tel" dir="ltr" maxLength={20} placeholder="01xxxxxxxxx" aria-label="رقم العميل" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(''); }} />
+        <button className="btn small ghost" onClick={send}>واتساب</button>
+      </div>
+      {err && <div className="muted small-note">{err}</div>}
+      <div className="muted small-note">بيفتح واتساب برسالة الحساب جاهزة، وانت اللي بتدوس إرسال.</div>
+    </div>
+  );
+}
+
 export function ReceiptModal({ data, cfg, onClose }: { data: ReceiptData; cfg: AppConfig; onClose: () => void }) {
   const print = () => { document.body.classList.add('print-receipt'); window.print(); document.body.classList.remove('print-receipt'); };
   return (
     <div className="bill-ov"><div className="bill-box receipt-box">
       <ReceiptPaper data={data} cfg={cfg} />
+      {cfg.receipt.wa_on !== false && <WhatsAppBill data={data} cfg={cfg} />}
       <button className="btn" onClick={print}>اطبع الإيصال</button>
       <button className="btn ghost" onClick={onClose}>تم</button>
     </div></div>

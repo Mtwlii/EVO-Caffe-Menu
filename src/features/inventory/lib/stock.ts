@@ -12,3 +12,20 @@ export interface RecipeLine { menu_item_id: number; size_idx: number | null; ite
 export const recipeCost = (lines: { item_id: number; qty: number }[], items: StockItem[]) =>
   Math.round(lines.reduce((a, l) => a + Number(l.qty) * Number(items.find((i) => i.id === l.item_id)?.cost || 0), 0) * 100) / 100;
 export const MOVE_KIND: Record<string, string> = { in: 'وارد', out: 'صادر', waste: 'هالك', sale: 'بيع', void_restore: 'استرجاع (إلغاء)', count: 'تسوية جرد', adjust: 'تعديل' };
+
+/** One pasted bulk line: name, qty, unit?, min?, cost?. Empty strings mean "leave what is there". */
+export interface BulkLine { name: string; qty: number; unit: string; min: string; cost: string }
+/** Parses a pasted block (one item per line, columns separated by tab, comma (Arabic or Latin), semicolon or |).
+ *  Blank lines and lines starting with # or // are ignored; lines without a name or a qty come back in `bad` (1-based line numbers). */
+export function parseBulk(text: string): { lines: BulkLine[]; bad: number[] } {
+  const lines: BulkLine[] = [], bad: number[] = [];
+  String(text || '').split(/\r?\n/).forEach((raw, i) => {
+    const s = raw.trim();
+    if (!s || s.startsWith('#') || s.startsWith('//')) return;
+    const p = s.split(/\t|\||,|،|;|؛/).map((x) => x.trim());
+    const name = (p[0] || '').slice(0, 80), q = num(p[1] || '');
+    if (!name || !isFinite(q) || q < 0) { bad.push(i + 1); return; }
+    lines.push({ name, qty: q, unit: (p[2] || '').slice(0, 20), min: p[3] || '', cost: p[4] || '' });
+  });
+  return { lines, bad };
+}

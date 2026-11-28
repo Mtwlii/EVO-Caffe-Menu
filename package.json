@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "backup": "node scripts/backup.js",
-    "restore-sql": "node scripts/restore-sql.js"
+    "restore-sql": "node scripts/restore-sql.js",
+    "test": "npx --yes tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "next": "16.4.6",

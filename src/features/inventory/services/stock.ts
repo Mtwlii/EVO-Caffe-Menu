@@ -10,5 +10,7 @@ export const loadRecipes = () => api<RecipeLine[]>('/rest/v1/recipes?select=*&or
 export const loadCosts = () => api<{ menu_item_id: number; cost: number }[]>('/rest/v1/menu_costs?select=*');
 export const setRecipe = (menuItem: number, size: number | null, lines: { item_id: number; qty: number }[]) => rpc('recipe_set', { p_menu_item_id: menuItem, p_size: size, p_lines: lines });
 export const setMenuCost = (menuItem: number, cost: number) => rpc('menu_cost_set', { p_menu_item_id: menuItem, p_cost: cost });
+export const bulkStock = (lines: { name: string; qty: number; unit: string; min: string; cost: string }[], mode: 'add' | 'set') =>
+  rpc<{ items: number; skipped: number; mode: string }>('stock_bulk', { p_lines: lines, p_mode: mode });
 export const loadMoves = () => api<Move[]>('/rest/v1/stock_moves?select=*&order=id.desc&limit=40');
 export const loadMenuLite = () => api<{ id: number; name: string; prices: number[] }[]>('/rest/v1/menu_items?select=id,name,prices&hidden=eq.false&order=name&limit=1000');

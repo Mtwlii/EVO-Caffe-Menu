@@ -18,7 +18,7 @@ It writes `backups/evo-backup-YYYY-MM-DD.json` and keeps the last 30 files. Keep
 Example cron line (Hostinger VPS): `15 3 * * * cd /var/www/evo && env $(cat .backup.env | xargs) node scripts/backup.js /var/backups/evo`
 
 ## Restore
-Only into an EMPTY database that already has migrations 001-018 applied:
+Only into an EMPTY database that already has migrations 001-022 applied:
 
     node scripts/restore-sql.js backups/evo-backup-2026-11-28.json > restore.sql
 

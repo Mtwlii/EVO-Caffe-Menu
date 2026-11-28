@@ -2,12 +2,12 @@ export interface RoomType { id: string; label: string }
 export interface AppConfig {
   brand: { name: string; logo_url: string }; dir: 'rtl' | 'ltr'; currency: string; tz: string; day_start_hour: number; expense_cap: number;
   reprice_elapsed: boolean; tiers: { '2': string; '4': string };
-  receipt: { subtitle: string; footer: string; extra: string; width: 58 | 80; [k: string]: unknown };
+  receipt: { subtitle: string; footer: string; extra: string; width: 58 | 80; wa_on?: boolean; wa_thanks?: string; [k: string]: unknown };
   room_types: RoomType[]; shifts: string[]; cashier_perms: Record<string, boolean>; [k: string]: unknown;
 }
 export const DEFAULT_CONFIG: AppConfig = {
   brand: { name: 'Cafe', logo_url: '' }, dir: 'rtl', currency: 'جنيه', tz: 'Africa/Cairo', day_start_hour: 0, expense_cap: 500, reprice_elapsed: true,
-  tiers: { '2': 'فردي', '4': 'زوجي' }, receipt: { subtitle: 'إيصال', footer: 'شكراً لزيارتكم', extra: '', width: 80 },
+  tiers: { '2': 'فردي', '4': 'زوجي' }, receipt: { subtitle: 'إيصال', footer: 'شكراً لزيارتكم', extra: '', width: 80, wa_on: true, wa_thanks: 'نورتنا، هستناك تنورنا تاني' },
   room_types: [{ id: 'ps4', label: 'PS4' }, { id: 'ps5', label: 'PS5' }], shifts: [], cashier_perms: {},
 };
 /** Merge a stored value over defaults. Unknown keys (theme, labels, receipt logo...) are kept untouched. */

@@ -4,7 +4,7 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 
 ## Architecture (feature-based)
 - `src/app/` routes only, thin
-- `src/features/<feature>/` components, hooks, services, types, index.ts (menu, cart-orders, rooms-sessions, shifts, receipts, telegram-orders, staff, inventory, attendance-expenses, reports, quick-sale, offline-queue, settings, backups, tables)
+- `src/features/<feature>/` components, hooks, services, types, index.ts (menu, cart-orders, rooms-sessions, table-tabs, shifts, receipts, telegram-orders, staff, inventory, attendance-expenses, reports, quick-sale, offline-queue, settings, backups, tables)
 - `src/shared/` ui, lib, styles (tokens.css copied from live)
 - `supabase/migrations/` copied from live (001..017), apply to the TEST project only
 
@@ -19,17 +19,21 @@ Separate rebuild of the EVO Cafe system in Next.js (App Router, TypeScript). It 
 - [x] M4 menu editor (categories/items CRUD, order, hide, out-of-stock, highlight, images), customer menu now reads menu_categories/menu_items (cached in localStorage, static menu as fallback, out-of-stock badge), inventory (stock in/out/waste, low-stock alert, blind physical count, recipes and cost, moves log + CSV), `/order` tracking page (polls get_order_status every 15s). Order status changes still come from Telegram buttons like live. Unit tests for prices, DB-to-sections, stock math, tracking links
 - [x] M5 attendance (check in/out, admin monthly view, edit/add records, CSV), shift expenses (cap shown, void), advances and repayments with balances, reports/dashboard (revenue, item cost, expenses, profit, per day/item/hour/room/cashier, CSV, full JSON backup via export_all). Unit tests for ops and dashboard math
 - [x] M6 offline queue (sales, expenses, drinks, closing a room are saved on the device when there is no network and replayed in order; server refusals shown as conflicts; rooms shown from the last saved copy), backups (scripts/backup.js, scripts/restore-sql.js, in-app JSON export, docs/BACKUPS.md), theme colors + presets (admin and customer menu), receipt logo (black and white, upload), final docs. Unit tests for queue and theme
+- [x] M7 (owner change request, Nov 28): **9 PS rooms** (`020_rooms_nine.sql`, adds any missing room codes 1..9, backfills a price for every type/tier/VIP), **table tickets** (`features/table-tabs`, `021_table_tabs.sql`): a menu order for "طاولة N" opens that table and lands on its bill automatically, a menu order for a room code opens the room session (2 controllers) and lands on it; staff close a table ticket and it becomes a normal sale. **Bulk stock entry** (`022_stock_bulk.sql`, Inventory > إدخال البضاعة كلها مرة واحدة): paste name/qty/unit/min/cost lines, "set" = opening balance, "add" = more stock. **WhatsApp bill** (optional, `features/receipts/lib/wa.ts`): type the customer number on any receipt and open a wa.me chat with the bill + a thanks line; no API, nothing stored, toggle + message in Settings. **Grants** (`019_grants.sql`): explicit SELECT (and rooms/rates writes) for projects with "auto-grant API access" off, which made the Rooms tab 403 and hang. UX from the real-login pass: tapping a drink now opens qty + أضف right under it, and the rate editor shows the 40/60 defaults instead of blank inputs. Unit tests for table tickets, bulk parsing and phone/bill text
 - [x] Text overrides: Settings > متقدم, one `old=>new` per line, stored in app_settings.value.labels, applied in the admin pages only (hook features/admin-shell/hooks/useLabelSwap.ts, logic in features/settings/lib/labels.ts, unit test). The word 'جنيه' is swapped for the configured currency
 
 ## Roadmap
-- [ ] M1 leftover: test `/api/order` with the real test bot (needs TEST token + group id)
-- [ ] Real-login verification of every RPC against the TEST project (all UI tested with mocked responses so far)
+- [ ] Apply migrations 019-022 to the TEST project (grants, 9 rooms, table tickets, bulk stock)
+- [ ] M1 leftover: test `/api/order` with the real test bot (needs TEST token + group id); then check a table order really opens the table and a room order really opens the session
+- [ ] Real-login verification of every RPC against the TEST project (the M7 pass covered login + rooms; the rest was tested with mocked responses)
+- [ ] Owner feedback on M7 (table board wording, whether the room should open with 2 or 4 controllers)
+- [ ] Production move (Hostinger) once the owner signs off: see docs/MIGRATION.md
 
 ## Run
     npm install
     npm run dev
     npm run build
-    npx tsx src/features/tables/types.test.ts   # also: menu/lib/normalize.test.ts, telegram-orders/services/orderPayload.test.ts
+    npm test        # npx tsx --test "src/**/*.test.ts" (all pure logic: billing, tables, stock, wa, queue, labels...)
 
 Copy `.env.example` to `.env.local` and add TELEGRAM_* for the TEST bot.
 
@@ -49,25 +53,32 @@ Copy `.env.example` to `.env.local` and add TELEGRAM_* for the TEST bot.
 | Feature | Where | Data (Supabase) | Notes |
 |---|---|---|---|
 | Customer menu | features/menu, app/(site) | static menu.json (live overrides in M4) | search is Arabic-normalized |
-| Orders | features/cart-orders, telegram-orders, app/api/order | RPC create_order, attach_order_to_room | needs TELEGRAM_* env |
+| Orders | features/cart-orders, telegram-orders, app/api/order | RPC create_order, attach_order_to_table, attach_order_to_room | needs TELEGRAM_* env; a table/room order opens it when free (needs 021) |
 | Admin shell/auth | features/admin-shell, auth | /auth/v1/token, RPC staff_role | role = admin or cashier |
 | Settings | features/settings | app_settings key=config, settings_audit | cfg feeds room types, tiers, permissions |
 | Staff | features/staff | RPC staff_* | cashier email is name@staff.evo.invalid |
 | Rooms/sessions | features/rooms-sessions (lib/billing.ts is pure math) | rooms, room_rates, room_sessions, segments, session_items, RPCs start/close/pause/resume/switch/deposit/carry/vip/add_item/void | bill = time by segment rate + items - discount + service |
 | Shifts | features/shifts (lib/report.ts) | shifts, RPC open_shift/close_shift/shift_stock_json | one open shift at a time |
 | Quick sale / tables | features/quick-sale (lib/sale.ts cart math), features/tables | sales, sale_items, RPC create_sale (needs 018), void_sale | table must be 1..15; name optional |
+| Table tickets | features/table-tabs (lib/tab.ts) | table_tabs, table_tab_items, RPC open_table_tab / add_table_item / void_table_item / close_table_tab (needs 021) | one open ticket per table; closing it writes a normal sale |
 | Menu editor | features/menu-editor | menu_categories, menu_items | customer menu reads the same tables (features/menu/services/liveMenu.ts) |
-| Inventory | features/inventory (lib/stock.ts) | stock_items, stock_moves, recipes, menu_costs, RPC stock_* , recipe_set, menu_cost_set | cashiers count blind |
+| Inventory | features/inventory (lib/stock.ts) | stock_items, stock_moves, recipes, menu_costs, RPC stock_* , stock_bulk (022), recipe_set, menu_cost_set | cashiers count blind; bulk entry = opening balance |
 | Attendance, expenses, advances | features/attendance-expenses (lib/ops.ts) | attendance, expenses, advances, RPC check_in/out, attendance_set, log_expense, void_expense, give_advance, void_advance, staff_names | cashier perms: attendance, expense, advance (off by default) |
 | Reports | features/reports (lib/dash.ts) | RPC dashboard, export_all | admin only; numbers computed in the DB |
 | Offline queue | features/offline-queue (lib/queue.ts is pure) | none (replays RPC calls) | localStorage keys evo-queue, evo-conflicts, evo-rooms-cache |
 | Backups | features/backups, scripts/ | RPC export_all | see docs/BACKUPS.md |
 | Order tracking | features/order-tracking, route /order | RPC get_order_status (anon) | link comes from /api/order |
 | Orders tab | features/orders-board | orders | status actions in M4 |
-| Receipts | features/receipts | none (render only) | prints optional customer name |
+| Receipts | features/receipts (lib/wa.ts) | none (render only) | prints optional customer name; optional WhatsApp send (wa.me link, no API) |
 
 ## Data flow
 Browser -> `src/shared/lib/supabase.ts` (fetch REST + RPC, one swap point) -> Supabase Postgres (RLS). Only `/api/order` runs server side (holds the Telegram token).
+
+## M7 flows (how they work)
+1. **Customer orders from the menu**: `/api/order` validates the body (table 1..15, room code), creates the tracked order, then calls `attach_order_to_table` (table) or `attach_order_to_room` (room) with a secret derived from the bot token (`sha256('room-attach|' + TELEGRAM_BOT_TOKEN)`). Both open the table/room when it is free and insert the items as `source='order'`; the Telegram message gets a "✅ اتضاف على ..." line. Switch it off with `app_settings.config.auto_open_from_orders = false` (then it only attaches when something is already open). Both functions check `app_secrets` name `room_attach` (sha256 of the secret the route derives from the bot token); recreate that row after a token change (SQL recipe in the header of `021_table_tabs.sql`).
+2. **Tables board** (`/admin` > الترابيزات): 15 fixed tables. Staff open one (optional name), add drinks with the picker, void with a reason, discount, then "إنهاء وتحصيل" -> `close_table_tab` builds a sale through `create_sale` (kind `table`, label = the number, customer name kept) and shows the receipt.
+3. **Bulk stock**: paste one line per item (name, qty, unit, min, cost; tab/comma/،/| separators). `stock_bulk` matches items by name (case-insensitive), creates the missing ones, and writes one move per item: `adjust` with note "رصيد افتتاحي" in "set" mode, `in` in "add" mode.
+4. **WhatsApp bill**: `waPhone` normalises the number (01012345678 -> 201012345678), `billText` builds the text from the same ReceiptData the paper uses, and `waUrl` opens `wa.me/<number>?text=...`. Nothing is sent by the app and nothing is stored; the customer's number is not saved anywhere.
 
 ## Environment variables
 See `.env.example` and docs/MIGRATION.md section 4. NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (public), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (server only).
@@ -87,4 +98,8 @@ See `.env.example` and docs/MIGRATION.md section 4. NEXT_PUBLIC_SUPABASE_URL / N
 - Banner says operations are waiting: no network, or the server refused them; open the conflict list to see why. Queue is in the browser (localStorage), so clear it only from the banner.
 - Colors look wrong on the customer menu: theme is cached in localStorage (evo-next-theme-cache-v1); reset colors in Settings and save.
 - A text swap does not apply or hits the wrong text: lines must be `old=>new`, one per line; it only runs on admin pages (not the customer menu); the swap is plain text match, so a short `old` also changes longer phrases.
-- Tests: `npx tsx <file>.test.ts` (billing, shift report, choices, tables, normalize, orderPayload, settings).
+- Tables board says "تعذر تحميل الترابيزات: relation ... does not exist": migration 021 not applied. Rooms hanging with 403 / empty lists: migration 019 (grants) not applied.
+- Bulk entry doubled the stock: it was saved in "add" mode; use "الكمية = الموجود فعلاً" for the opening balance. Every line is in سجل الحركات with its note.
+- WhatsApp button opens nothing: the browser blocked the popup (allow it for the admin), or the number is not valid (needs 10-15 digits after normalising).
+- A menu order did not land on the table/room: check the number exists (table 1..15, room code from الترابيزات/الغرف), that `auto_open_from_orders` is not false, and the `/api/order` response field `placed`.
+- Tests: `npm test` (all pure logic) or `npx tsx --test <file>.test.ts` for one file.

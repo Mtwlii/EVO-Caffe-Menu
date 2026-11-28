@@ -214,3 +214,10 @@ textarea{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:var(
 .tbl-name{width:100%;margin-bottom:8px}
 .cart-row .cur{flex:1 1 100%}.cart-row .name{flex:0 0 auto;min-width:34px;text-align:center}.cart-row .name:last-child{margin-inline-start:auto}
 .off-banner{position:sticky;top:0;z-index:30;background:#3a2a06;border:1px solid var(--a-amber);color:#ffe9b0;border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+
+/* M7: drink picker add cue (tap a drink -> qty + أضف right under it) and the WhatsApp bill box */
+.picker-add{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--a-raise);border-bottom:1px solid var(--a-line);flex-wrap:wrap}
+.picker-add .picker-qty{width:64px}
+.picker-ok{padding:8px 10px;border-radius:var(--a-r-s);background:var(--a-cyan);color:#04141a;font-weight:800;font-size:13px}
+.wa-box{margin:10px 0;padding:10px;border:1px dashed var(--a-line);border-radius:var(--a-r-s)}
+.wa-box .name{font-weight:800;margin-bottom:6px}

@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { BillModal } from '@/features/receipts';
 import { downloadCsv } from '@/shared/lib/csv';
-import { MOVE_KIND, fq, lowItems, num, recipeCost, stockValue, type RecipeLine, type StockItem } from '../lib/stock';
-import { countStock, listStock, loadCosts, loadMenuLite, loadMoves, loadRecipes, moveStock, saveItem, setMenuCost, setRecipe, type Move } from '../services/stock';
+import { MOVE_KIND, fq, lowItems, num, parseBulk, recipeCost, stockValue, type RecipeLine, type StockItem } from '../lib/stock';
+import { bulkStock, countStock, listStock, loadCosts, loadMenuLite, loadMoves, loadRecipes, moveStock, saveItem, setMenuCost, setRecipe, type Move } from '../services/stock';
 
 type Menu = { id: number; name: string; prices: number[] };
 
@@ -109,6 +109,37 @@ function Recipes({ items, menu }: { items: StockItem[]; menu: Menu[] }) {
   );
 }
 
+
+/** Opening balance / bulk entry: paste the whole stock list once, then consumption can be tracked. */
+function BulkStock({ reload }: { reload: () => void }) {
+  const { toast, can } = useAdmin();
+  const [txt, setTxt] = useState(''); const [mode, setMode] = useState<'set' | 'add'>('set'); const [busy, setBusy] = useState(false);
+  const { lines, bad } = parseBulk(txt);
+  const go = async () => {
+    if (!lines.length) return toast('الصق الأصناف الأول: اسم، كمية، وحدة، حد أدنى، تكلفة', true);
+    if (bad.length) return toast('سطور مش مفهومة: ' + bad.join('، '), true);
+    setBusy(true);
+    try { const r = await bulkStock(lines, mode); toast('اتسجل ' + r.items + ' صنف' + (mode === 'set' ? ' كرصيد' : ' وارد')); setTxt(''); reload(); }
+    catch (e: any) { toast('فشل: ' + (e.offline ? 'محتاج نت' : e.message), true); }
+    setBusy(false);
+  };
+  return (
+    <details className="adv">
+      <summary>إدخال البضاعة كلها مرة واحدة (رصيد افتتاحي)</summary>
+      <p className="muted small-note">سطر لكل صنف: الاسم، الكمية، الوحدة، الحد الأدنى، التكلفة. الوحدة والحد الأدنى والتكلفة اختيارية. تقدر تلصق من إكسل على طول.</p>
+      <textarea rows={6} dir="auto" maxLength={8000} aria-label="أصناف المخزون بالجملة" placeholder={'لبن، 24، علبة، 6، 12\nسكر، 10، كيلو، 2، 40\nشاي، 5، علبة'} value={txt} onChange={(e) => setTxt(e.target.value)} />
+      <div className="row">
+        <select className="mini-s" aria-label="طريقة الإدخال" value={mode} onChange={(e) => setMode(e.target.value as 'set' | 'add')}>
+          <option value="set">الكمية = الموجود فعلاً (اضبط الرصيد)</option>
+          <option value="add">ضيف على الرصيد اللي موجود (وارد)</option>
+        </select>
+        <button className="btn small" disabled={busy || !can('stock_move')} onClick={go}>سجّل</button>
+      </div>
+      <div className="muted small-note">{lines.length ? 'جاهز: ' + lines.length + ' صنف' + (bad.length ? ' · سطور فيها مشكلة: ' + bad.join('، ') : '') : 'مفيش سطور لحد دلوقتي'}</div>
+    </details>
+  );
+}
+
 export function InventoryTab() {
   const { role, toast } = useAdmin(); const admin = role === 'admin';
   const [items, setItems] = useState<StockItem[] | null>(null); const [menu, setMenu] = useState<Menu[]>([]); const [moves, setMoves] = useState<Move[]>([]);
@@ -127,6 +158,7 @@ export function InventoryTab() {
         {!act.length && <div className="muted">مفيش أصناف مخزون لسه</div>}
         {admin && act.length > 0 && <div className="cur">{'قيمة المخزون بالتكلفة: ' + stockValue(items) + ' جنيه'}</div>}
         {admin && <NewItem reload={reload} />}
+        <BulkStock reload={reload} />
         <Count items={act} admin={admin} reload={reload} />
       </div>
       {admin && <div className="ops-sec"><h3>الوصفات والتكلفة (خصم تلقائي عند البيع)</h3><Recipes items={items} menu={menu} /></div>}

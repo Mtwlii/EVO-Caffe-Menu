@@ -37,7 +37,7 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
     const value = mergeConfig({ ...cfg, brand: { name: cfg.brand.name.trim().slice(0, 40) || 'Cafe', logo_url: logo }, currency: cfg.currency.trim().slice(0, 12) || 'جنيه', tz: cfg.tz.trim() || 'Africa/Cairo',
       day_start_hour: Math.max(0, Math.min(12, Number(cfg.day_start_hour) || 0)), expense_cap: Math.max(0, Math.min(100000, Number(cfg.expense_cap) || 0)),
       tiers: { '2': cfg.tiers['2'].trim().slice(0, 20) || 'فردي', '4': cfg.tiers['4'].trim().slice(0, 20) || 'زوجي' },
-      receipt: { ...cfg.receipt, subtitle: cfg.receipt.subtitle.trim(), footer: cfg.receipt.footer.trim(), extra: cfg.receipt.extra.trim() }, room_types: types, shifts: textToShifts(shiftsTxt) }); // cashier_perms stay as saved: they change only through the audited set_cashier_perms path
+      receipt: { ...cfg.receipt, subtitle: cfg.receipt.subtitle.trim(), footer: cfg.receipt.footer.trim(), extra: cfg.receipt.extra.trim(), wa_thanks: String(cfg.receipt.wa_thanks ?? '').trim() }, room_types: types, shifts: textToShifts(shiftsTxt) }); // cashier_perms stay as saved: they change only through the audited set_cashier_perms path
     setBusy(true);
     try { await saveConfig(value); toast('الإعدادات اتحفظت'); onSaved?.(value); } catch (e: any) { toast('فشل الحفظ: ' + e.message, true); }
     setBusy(false);
@@ -72,6 +72,8 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
       <label>عنوان فرعي <input className="mini-s" list="o-sub" value={cfg.receipt.subtitle} onChange={(e) => setRc({ subtitle: e.target.value })} /></label>
       <label>سطر إضافي (عنوان / تليفون، اختياري) <input maxLength={80} placeholder="سيبه فاضي لو مش محتاجه" value={cfg.receipt.extra} onChange={(e) => setRc({ extra: e.target.value })} /></label>
       <label>رسالة الختام <input className="mini-s" list="o-foot" value={cfg.receipt.footer} onChange={(e) => setRc({ footer: e.target.value })} /></label>
+      <label className="chk"><input type="checkbox" checked={cfg.receipt.wa_on !== false} onChange={(e) => setRc({ wa_on: e.target.checked })} /> زر إرسال الحساب على واتساب بعد البيع (اختياري)</label>
+      <label>رسالة الواتساب الأخيرة <input className="mini-s" maxLength={80} placeholder="نورتنا، هستناك تنورنا تاني" value={String(cfg.receipt.wa_thanks ?? '')} onChange={(e) => setRc({ wa_thanks: e.target.value })} /></label>
       <label className="chk"><input type="checkbox" checked={!!cfg.receipt.logo} onChange={(e) => setRc({ logo: e.target.checked && !!cfg.receipt.logo_img })} /> لوجو على الإيصال وتقرير الوردية (أبيض وأسود)</label>
       {/^data:image\/png;base64,/.test(String(cfg.receipt.logo_img || '')) && <img alt="" src={String(cfg.receipt.logo_img)} style={{ background: '#fff', maxWidth: 200, maxHeight: 80, padding: 4, borderRadius: 6 }} />}
       <label>رفع لوجو (PNG/JPG/SVG) <input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const u = await toBwLogo(await readFileAsDataUrl(f)); setRc({ logo_img: u, logo: true }); toast('اللوجو اتجهز (اضغط حفظ)'); } catch (er: any) { toast(er.message, true); } }} /></label>
