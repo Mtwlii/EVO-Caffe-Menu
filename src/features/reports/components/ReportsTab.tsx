@@ -5,7 +5,7 @@ import { who } from '@/features/attendance-expenses';
 import { downloadCsv } from '@/shared/lib/csv';
 import { barPct, monthStart, presetRange, totals, ymd, type Dashboard } from '../lib/dash';
 import { downloadFullBackup } from '@/features/backups';
-import { loadDashboard } from '../services/dashboard';
+import { loadCancelledTabs, loadDashboard, type CancelledTab } from '../services/dashboard';
 
 const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) => (
   <div className="dash-t"><div className="dash-r dash-h">{head.map((h) => <span key={h}>{h}</span>)}</div>{rows.map((r, i) => <div className="dash-r" key={i}>{r.map((c, j) => <span key={j}>{String(c)}</span>)}</div>)}</div>
@@ -15,8 +15,9 @@ const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
 export function ReportsTab() {
   const { toast } = useAdmin();
   const [d1, setD1] = useState(ymd(monthStart(new Date()))); const [d2, setD2] = useState(ymd(new Date()));
+  const [cx, setCx] = useState<CancelledTab[]>([]);
   const [d, setD] = useState<Dashboard | null>(null); const [err, setErr] = useState('');
-  const run = useCallback((a: string, b: string) => { setD(null); setErr(''); loadDashboard(a, b).then(setD).catch((e) => setErr(e.message)); }, []);
+  const run = useCallback((a: string, b: string) => { setD(null); setErr(''); loadDashboard(a, b).then(setD).catch((e) => setErr(e.message)); loadCancelledTabs(a, b).then((x) => setCx(x || [])).catch(() => setCx([])); }, []);
   useEffect(() => { run(d1, d2); /* first load only */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const t = d ? totals(d.days || []) : null; const mx = d ? Math.max(...(d.days || []).map((x) => Number(x.revenue)), 1) : 1; const hm = d ? Math.max(...(d.hours || []).map((x) => Number(x.revenue)), 1) : 1;
@@ -43,6 +44,8 @@ export function ReportsTab() {
         <div className="dash-t">{(d.hours || []).map((x) => <div className="dash-r" key={x.hr}><span>{String(x.hr).padStart(2, '0') + ':00'}</span><span>{x.n + ' عملية'}</span><span>{x.revenue + ' جنيه'}</span><i className="dash-bar" style={{ width: barPct(x.revenue, hm) + '%' }} /></div>)}</div>
         <div className="name">حسب الغرفة</div>
         <Table head={['الغرفة', 'جلسات', 'دقائق', 'الإيراد']} rows={(d.rooms || []).map((x) => [x.name, x.sessions, x.minutes, x.amount])} />
+        <div className="name">{'ترابيزات اتقفلت من غير دفع (' + cx.length + ')'}</div>
+        {cx.length ? <Table head={['الترابيزة', 'الوقت', 'اتقفلت بواسطة', 'السبب', 'المبلغ']} rows={cx.map((x) => [x.table_no + (x.customer ? ' - ' + x.customer : ''), new Date(x.closed_at).toLocaleString('ar-EG'), who(x.closed_by || ''), x.reason, x.unpaid_total + ' جنيه'])} /> : <div className="muted">مفيش</div>}
         <div className="name">حسب الكاشير</div>
         <Table head={['الكاشير', 'عمليات', 'الإيراد']} rows={(d.cashiers || []).map((x) => [who(x.who), x.n, x.amount])} />
         <button className="btn small ghost" onClick={() => downloadCsv('report-' + d1 + '_' + d2 + '.csv', [['اليوم', 'غرف', 'مبيعات', 'إيراد', 'مصروفات', 'تكلفة', 'ربح'], ...(d.days || []).map((x) => [x.day, x.rooms, x.sales, x.revenue, x.expenses, x.cost, x.profit])])}>تصدير CSV</button>

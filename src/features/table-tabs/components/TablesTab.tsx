@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { DrinkPicker } from '@/features/menu';
-import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
-import { TABLE_IDS } from '@/features/tables';
+import { ReceiptModal, stamp, itemLabel, type ReceiptData } from '@/features/receipts';
+import { useDiningTables } from '@/features/tables';
 import { tabDiscount, tabTotal, type DiscKind } from '../lib/tab';
-import { addTabItem, closeTab, loadTables, openTab, voidTabItem } from '../services/tabs';
+import { addTabCharge, addTabItem, cancelTab, closeTab, loadTables, openTab, voidTabItem } from '../services/tabs';
 import type { TabItem, TableTab } from '../types';
 
 function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTab; items: TabItem[]; reload: () => void; onBill: (r: ReceiptData) => void }) {
@@ -13,6 +13,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
   const [name, setName] = useState(tab?.customer_name || '');
   const [dk, setDk] = useState<DiscKind>(''); const [dv, setDv] = useState('');
   const [busy, setBusy] = useState(false);
+  const [chAmt, setChAmt] = useState(''); const [chWhy, setChWhy] = useState(''); const [cancelWhy, setCancelWhy] = useState<string | null>(null);
   const [voidFor, setVoidFor] = useState<number | null>(null); const [why, setWhy] = useState('');
   const total = tabTotal(items), disc = tabDiscount(total, dk, parseInt(dv, 10) || 0);
   const run = async (f: () => Promise<unknown>, ok: string) => {
@@ -31,7 +32,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
       tt.push(['الإجمالي', r.total + ' جنيه', 'total']);
       onBill({ place: 'ترابيزة ' + tab.table_no, customerName: tab.customer_name || undefined,
         meta: [['من', stamp(new Date(tab.opened_at))], ['إلى', stamp(new Date(r.at))]],
-        lines: items.filter((i) => !i.voided_at).map((i) => [i.qty + ' × ' + i.name, i.qty * i.price + ' جنيه'] as [string, string]),
+        lines: items.filter((i) => !i.voided_at).map((i) => [itemLabel(i.qty, i.name), i.qty * i.price + ' جنيه'] as [string, string]),
         totals: tt });
       toast('ترابيزة ' + tab.table_no + ' اتقفلت واتسجلت في المبيعات');
       reload();
@@ -67,20 +68,32 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
             </div>))}
           {!items.length && <div className="muted">مفيش أصناف على الترابيزة</div>}
         </div>
+        <div className="r-add">
+          <input className="mini-in" inputMode="numeric" placeholder="مبلغ" aria-label="مبلغ إضافي" value={chAmt} onChange={(e) => setChAmt(e.target.value)} />
+          <input className="mini-in wide" maxLength={50} placeholder="السبب (مطلوب)" aria-label="سبب المبلغ الإضافي" value={chWhy} onChange={(e) => setChWhy(e.target.value)} />
+          <button className="btn small ghost" disabled={busy || !can('add_items')} onClick={() => { const a = parseInt(chAmt, 10) || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => addTabCharge(tab.id, a, w), 'اتضاف ' + a + ' جنيه: ' + w).then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
+        </div>
         <DrinkPicker resetKey={tab.id + ':' + items.length} disabled={busy || !can('add_items')} onPick={(c, q) => run(() => addTabItem(tab.id, c.name, c.price, q), 'اتضاف: ' + c.name)} />
         <div className="r-adj">
           <select className="mini-s" aria-label="الخصم" value={dk} onChange={(e) => setDk(e.target.value as DiscKind)}><option value="">بدون خصم</option><option value="amount">خصم جنيه</option><option value="percent">خصم %</option></select>
           <input className="mini-in" inputMode="numeric" placeholder="0" aria-label="قيمة الخصم" value={dv} onChange={(e) => setDv(e.target.value)} />
         </div>
         <button className="btn" disabled={busy || !can('sale') || !items.filter((i) => !i.voided_at).length} onClick={close}>إنهاء وتحصيل</button>
+        {cancelWhy === null ? <button className="btn small ghost danger" disabled={busy || !can('sale')} onClick={() => setCancelWhy('')}>إلغاء الحساب بدون دفع</button> : (
+          <div className="r-add">
+            <input className="mini-in wide" maxLength={120} placeholder="سبب الإلغاء بدون دفع (مطلوب)" aria-label="سبب الإلغاء بدون دفع" value={cancelWhy} onChange={(e) => setCancelWhy(e.target.value)} />
+            <button className="btn small ghost danger" disabled={busy} onClick={() => { const r = cancelWhy.trim(); if (r.length < 2) return toast('اكتب سبب الإلغاء', true); run(() => cancelTab(tab.id, r), 'ترابيزة ' + tab.table_no + ' اتقفلت من غير دفع: ' + r); }}>تأكيد الإلغاء</button>
+            <button className="btn small ghost" onClick={() => setCancelWhy(null)}>رجوع</button>
+          </div>)}
       </>)}
     </div>
   );
 }
 
-/** Tables board: 15 fixed tables, one open bill each, auto-opened by a menu order (migration 021). */
+/** Tables board: the active tables (admin adds/archives them, migration 024), one open bill each, auto-opened by a menu order (migration 021). */
 export function TablesTab() {
   const { cfg, toast } = useAdmin();
+  const dt = useDiningTables();
   const [tabs, setTabs] = useState<TableTab[] | null>(null);
   const [items, setItems] = useState<TabItem[]>([]);
   const [bill, setBill] = useState<ReceiptData | null>(null);
@@ -92,7 +105,7 @@ export function TablesTab() {
   return (
     <div>
       <p className="muted">الطلبات بتتجمّع على الترابيزة، ولما العميل يمشي اقفلها فتتسجل في المبيعات. الطلب الجاي من المنيو على ترابيزة معيّنة بيفتحها لوحده.</p>
-      {TABLE_IDS.map((n) => { const t = tabs.find((x) => x.table_no === n); return <TableCard key={n + ':' + (t?.id || '')} n={n} tab={t} items={t ? items.filter((i) => i.tab_id === t.id) : []} reload={load} onBill={setBill} />; })}
+      {dt.active.map((n) => { const t = tabs.find((x) => x.table_no === n); return <TableCard key={n + ':' + (t?.id || '')} n={n} tab={t} items={t ? items.filter((i) => i.tab_id === t.id) : []} reload={load} onBill={setBill} />; })}
       {bill && <ReceiptModal data={bill} cfg={cfg} onClose={() => setBill(null)} />}
     </div>
   );

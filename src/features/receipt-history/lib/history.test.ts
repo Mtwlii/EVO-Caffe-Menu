@@ -13,8 +13,8 @@ test('saleReceipt rebuilds discount and total', () => {
 });
 test('sessionReceipt uses stored amounts and minutes', () => {
   const r = sessionReceipt({ id: 'a', room_id: 1, started_at: '2026-11-01T10:00:00Z', ended_at: '2026-11-01T11:00:00Z', amount: 40, time_amount: 30, items_amount: 10 },
-    'غرفة 1', 'PS5', [{ session_id: 'a', controllers: 2, started_at: '2026-11-01T10:00:00Z', ended_at: '2026-11-01T11:00:00Z' }], [{ session_id: 'a', name: 'ماء', price: 10, qty: 1 }], String, fmt);
-  assert.equal(r.lines[0][0], 'الوقت (60 دقيقة)');
+    'غرفة 1', 'PS5', [{ id: 1, session_id: 'a', controllers: 2, started_at: '2026-11-01T10:00:00Z', ended_at: '2026-11-01T11:00:00Z' }], [{ session_id: 'a', name: 'ماء', price: 10, qty: 1 }], String, fmt);
+  assert.equal(r.lines[0][0], '2 · 60 د × 30/ساعة');
   assert.equal(r.totals[r.totals.length - 1][1], '40 جنيه');
 });
 test('matches', () => { assert.ok(matches({ kind: 'room', no: 1, key: '', at: '', title: 'تيك أواي', summary: '1×شاي', total: 1, voided: false, receipt: {} as any }, 'شاي')); });

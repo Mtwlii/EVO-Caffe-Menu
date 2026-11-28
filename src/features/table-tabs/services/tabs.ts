@@ -14,3 +14,7 @@ export const addTabItem = (tab: string, name: string, price: number, qty: number
 export const voidTabItem = (id: number, reason: string) => rpc('void_table_item', { p_item_id: id, p_reason: reason });
 export const closeTab = (tab: string, kind: string | null, val: number, note: string) =>
   rpc<CloseTabReport>('close_table_tab', { p_tab: tab, p_disc_kind: kind, p_disc_val: val, p_note: note });
+/** Close an open table WITHOUT payment. The reason is mandatory, stored on the ticket and listed in the admin report (migration 024). */
+export const cancelTab = (tab: string, reason: string) => rpc('cancel_table_tab', { p_tab: tab, p_reason: reason });
+/** Manual extra amount on the table's bill, reason required (migration 026). */
+export const addTabCharge = (tab: string, amount: number, reason: string) => rpc<number>('add_table_charge', { p_tab: tab, p_amount: amount, p_reason: reason });

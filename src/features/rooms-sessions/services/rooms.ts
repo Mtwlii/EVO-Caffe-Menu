@@ -51,3 +51,5 @@ export const saveRates = (rows: { room_type: string; controllers: number; vip: b
   api('/rest/v1/room_rates', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
 export const patchRoom = (id: number, body: Record<string, unknown>) => api('/rest/v1/rooms?id=eq.' + id, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify(body) });
 export const addRoom = (body: { name: string; code: string | null; room_type: string; sort: number }) => api('/rest/v1/rooms', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ ...body, rate_per_hour: 0 }) });
+/** Manual extra amount on the bill, reason required (migration 026). Needs the add_items permission. */
+export const addCharge = (sessionId: string, amount: number, reason: string) => rpc('add_session_charge', { p_session: sessionId, p_amount: amount, p_reason: reason });

@@ -13,9 +13,9 @@ export function addLine(c: CartLine[], l: Omit<CartLine, 'qty'>, qty = 1): CartL
   return hit ? c.map((x) => (x === hit ? { ...x, qty: Math.min(x.qty + qty, 50) } : x)) : [...c, { ...l, qty: Math.min(qty, 50) }];
 }
 export const changeQty = (c: CartLine[], key: string, d: number): CartLine[] => c.map((x) => (x.key === key ? { ...x, qty: Math.min(x.qty + d, 50) } : x)).filter((x) => x.qty > 0);
-/** Table sales need a table 1..15; takeaway needs nothing. Returns an Arabic error or null. */
-export function validateSale(kind: 'takeaway' | 'table', table: number | null, lines: CartLine[]): string | null {
+/** Table sales need a table that is in the active list; takeaway needs nothing. Returns an Arabic error or null. */
+export function validateSale(kind: 'takeaway' | 'table', table: number | null, lines: CartLine[], active?: number[]): string | null {
   if (!lines.length) return 'السلة فاضية';
-  if (kind === 'table' && (table === null || !isValidTable(table))) return 'اختار ترابيزة من 1 لـ 15';
+  if (kind === 'table' && (table === null || !isValidTable(table) || (active && !active.includes(table)))) return 'اختار ترابيزة من الموجودين';
   return null;
 }

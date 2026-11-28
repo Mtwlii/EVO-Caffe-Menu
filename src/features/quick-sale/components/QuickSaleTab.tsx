@@ -4,12 +4,13 @@ import { useAdmin } from '@/features/admin-shell/context';
 import { DrinkPicker } from '@/features/menu';
 import { isQueued } from '@/features/offline-queue';
 import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
-import { TablePicker, tableLabel, type TableId } from '@/features/tables';
+import { TablePicker, tableLabel, useDiningTables, type TableId } from '@/features/tables';
 import { addLine, cartTotal, changeQty, discountOf, validateSale, type CartLine, type DiscKind } from '../lib/sale';
 import { createSale, loadSales, voidSale, type Sale } from '../services/sales';
 
 export function QuickSaleTab() {
   const { cfg, toast, can } = useAdmin();
+  const dt = useDiningTables();
   const [kind, setKind] = useState<'takeaway' | 'table'>('takeaway');
   const [table, setTable] = useState<TableId | null>(null);
   const [name, setName] = useState('');
@@ -27,7 +28,7 @@ export function QuickSaleTab() {
   const total = cartTotal(cart), dsum = discountOf(total, disc, parseInt(dv, 10) || 0);
 
   const submit = async () => {
-    const err = validateSale(kind, table, cart); if (err) return toast(err, true);
+    const err = validateSale(kind, table, cart, dt.active); if (err) return toast(err, true);
     const snap = cart, snapTotal = total, snapDisc = dsum, snapName = name.trim();
     setBusy(true);
     try {
@@ -56,7 +57,7 @@ export function QuickSaleTab() {
         <div className="row">
           <select className="mini-s" aria-label="النوع" value={kind} onChange={(e) => setKind(e.target.value as 'takeaway' | 'table')}><option value="takeaway">تيك أواي</option><option value="table">ترابيزة</option></select>
         </div>
-        {kind === 'table' && <TablePicker table={table} name={name} onTable={setTable} onName={setName} />}
+        {kind === 'table' && <TablePicker tables={dt.active} table={table} name={name} onTable={setTable} onName={setName} />}
         {kind === 'takeaway' && <input className="mini-in" maxLength={40} placeholder="اسم العميل (اختياري)" value={name} onChange={(e) => setName(e.target.value)} />}
         <div className="ops-emp">
           {cart.map((l) => (

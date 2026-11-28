@@ -1,7 +1,8 @@
 import type { ReceiptData } from '@/features/receipts';
+import { timeBreakdown, timeReceiptLines } from '@/features/rooms-sessions/lib/receipt';
 
 export interface HSale { id: number; at: string; kind: 'takeaway' | 'table' | 'order'; label: string; customer_name?: string | null; total: number; discount_amount?: number; voided_at?: string | null; void_reason?: string | null; sale_items?: { name: string; qty: number; price: number }[] }
-export interface HSeg { session_id: string; controllers: number; vip?: boolean; started_at: string; ended_at: string | null }
+export interface HSeg { id: number; reprices_prior?: boolean; session_id: string; controllers: number; vip?: boolean; started_at: string; ended_at: string | null }
 export interface HItem { session_id: string; name: string; price: number; qty: number; voided_at?: string | null }
 export interface HSession { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; time_amount?: number | null; items_amount?: number | null; discount_amount?: number | null; service_amount?: number | null; deposit_amount?: number | null }
 export type HKind = 'table' | 'room' | 'takeaway' | 'order';
@@ -30,15 +31,15 @@ export function saleReceipt(s: HSale, place: string, fmt: Fmt): ReceiptData {
   return { copy: true, place, customerName: s.customer_name || undefined, meta: [['الوقت', fmt(new Date(s.at))], ['رقم الإيصال', '#' + s.id]], lines: items.map((x) => [x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']), totals };
 }
 
-export function sessionReceipt(s: HSession, room: string, typeLabel: string, segs: HSeg[], items: HItem[], tier: (c: number) => string, fmt: Fmt): ReceiptData {
+export function sessionReceipt(s: HSession, room: string, typeLabel: string, segs: HSeg[], items: HItem[], tier: (c: number) => string, fmt: Fmt, rates: Record<string, number> = {}): ReceiptData {
   const ms = (g: HSeg) => (g.ended_at ? new Date(g.ended_at).getTime() : new Date(s.ended_at || s.started_at).getTime()) - new Date(g.started_at).getTime();
   const minutes = Math.round(segs.reduce((a, g) => a + ms(g), 0) / 60000);
   const live = items.filter((x) => !x.voided_at);
   const itemsAmt = s.items_amount ?? live.reduce((a, x) => a + x.qty * x.price, 0);
   const timeAmt = s.time_amount ?? Math.max(0, (s.amount || 0) - itemsAmt);
-  const lines: ReceiptData['lines'] = [['الوقت (' + minutes + ' دقيقة)', timeAmt + ' جنيه']];
-  if (segs.length > 1) segs.forEach((g) => { const m = Math.round(ms(g) / 60000); if (m > 0) lines.push(['   ' + tier(g.controllers) + (g.vip ? ' · VIP' : '') + ' · ' + m + ' د', '', 'sub']); });
-  live.forEach((x) => lines.push([x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']));
+  const bd = timeBreakdown(segs.map((g, i) => ({ ...g, id: g.id ?? i + 1 })), s.room_type || '', rates, new Date(s.ended_at || s.started_at).getTime(), timeAmt, minutes);
+  const lines: ReceiptData['lines'] = timeReceiptLines(bd, tier);
+  live.forEach((x) => lines.push([x.qty === 1 && x.name.startsWith('إضافة: ') ? x.name : x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']));
   const total = s.amount || 0, disc = s.discount_amount || 0, svc = s.service_amount || 0, dep = s.deposit_amount || 0;
   const totals: ReceiptData['totals'] = disc || svc ? [['المجموع', timeAmt + itemsAmt + ' جنيه']] : [];
   if (disc) totals.push(['الخصم', '− ' + disc + ' جنيه']);

@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
 import { ShiftReportModal, type ShiftReport } from '@/features/shifts';
-import { TABLE_IDS } from '@/features/tables';
 import { countBy, pick, saleReceipt, sessionReceipt, type HKind, type HRow } from '../lib/history';
 import { loadHistory, type HistoryData } from '../services/history';
 
@@ -37,10 +36,12 @@ export function HistoryTab() {
     data.sessions.forEach((s) => {
       const room = data.rooms[s.room_id] || 'غرفة ' + s.room_id;
       const segs = data.segs.filter((g) => g.session_id === s.id), items = data.items.filter((g) => g.session_id === s.id);
-      out.push({ kind: 'room', no: s.room_id, key: 'r' + s.id, at: s.ended_at || s.started_at, title: room, summary: items.filter((x) => !x.voided_at).map((x) => x.qty + '×' + x.name).join('، '), total: s.amount || 0, voided: false, receipt: sessionReceipt(s, room, s.room_type ? typeLabel(s.room_type) : '', segs, items, tierLabel, stamp) });
+      out.push({ kind: 'room', no: s.room_id, key: 'r' + s.id, at: s.ended_at || s.started_at, title: room, summary: items.filter((x) => !x.voided_at).map((x) => x.qty + '×' + x.name).join('، '), total: s.amount || 0, voided: false, receipt: sessionReceipt(s, room, s.room_type ? typeLabel(s.room_type) : '', segs, items, tierLabel, stamp, data.rates) });
     });
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
   }, [data, typeLabel, tierLabel]);
+  // current + archived tables, plus any number that only appears on old receipts
+  const tableList = useMemo(() => { const m = new Map<number, boolean>(); (data?.tables || []).forEach((t) => m.set(t.no, t.active)); rows.forEach((r) => { if (r.kind === 'table' && r.no && !m.has(r.no)) m.set(r.no, false); }); return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([no, active]) => ({ no, active })); }, [data, rows]);
   const shifts = (data?.shifts || []).filter((x) => x.report);
   const list = kind && kind !== 'shift' ? pick(rows, kind, kind === 'table' || kind === 'room' ? no : null) : [];
   const needNo = (kind === 'table' || kind === 'room') && no === null;
@@ -66,9 +67,9 @@ export function HistoryTab() {
           <Btn on={kind === 'shift'} label="الورديات" n={shifts.length} f={() => { setKind('shift'); setNo(null); }} />
         </div>
         {kind === 'table' && (<><div className="name">3) اختار رقم الترابيزة</div>
-          <div style={G}>{TABLE_IDS.map((t) => <Btn key={t} on={no === t} label={String(t)} n={countBy(rows, 'table', t)} f={() => setNo(t)} />)}</div></>)}
-        {kind === 'room' && (<><div className="name">3) اختار الغرفة</div>
-          <div style={G}>{data.roomList.map((r) => <Btn key={r.id} on={no === r.id} label={r.name} n={countBy(rows, 'room', r.id)} f={() => setNo(r.id)} />)}</div></>)}
+          <div style={G}>{tableList.map((t) => <Btn key={t.no} on={no === t.no} label={t.no + (t.active ? '' : ' (أرشيف)')} n={countBy(rows, 'table', t.no)} f={() => setNo(t.no)} />)}</div></>)}
+        {kind === 'room' && (<><div className="name">3) اختار الغرفة (الحالية والمؤرشفة)</div>
+          <div style={G}>{data.roomList.map((r) => <Btn key={r.id} on={no === r.id} label={r.name + (r.active === false ? ' (أرشيف)' : '')} n={countBy(rows, 'room', r.id)} f={() => setNo(r.id)} />)}</div></>)}
         {kind && kind !== 'shift' && !needNo && (<>
           <div className="name">{'الإيصالات (' + list.length + ') · الإجمالي ' + list.filter((r) => !r.voided).reduce((a, r) => a + r.total, 0) + ' جنيه'}</div>
           {list.map((r) => (

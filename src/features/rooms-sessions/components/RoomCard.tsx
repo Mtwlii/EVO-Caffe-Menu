@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { DrinkPicker } from '@/features/menu';
-import { ReceiptModal, BillModal, stamp, type ReceiptData } from '@/features/receipts';
+import { ReceiptModal, BillModal, stamp, itemLabel, type ReceiptData } from '@/features/receipts';
 import { useAdmin } from '@/features/admin-shell/context';
 import { isQueued, useQueue } from '@/features/offline-queue';
 import { digits, fmtDur, needsControllerConfirm, rkey, sessionTotals, type AdjKind, type Rates, type Segment, type SessionItem } from '../lib/billing';
+import { timeBreakdown, timeReceiptLines } from '../lib/receipt';
 import * as svc from '../services/rooms';
 import type { CloseReport, Room, RoomSession } from '../services/rooms';
 
@@ -28,6 +29,7 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!ses) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [ses]);
   const [dk, setDk] = useState<AdjKind>(''); const [dv, setDv] = useState(''); const [sk, setSk] = useState<AdjKind>(''); const [sv, setSv] = useState('');
+  const [chAmt, setChAmt] = useState(''); const [chWhy, setChWhy] = useState('');
   const [ctl, setCtl] = useState(2); const [dep, setDep] = useState(ses?.deposit_amount ? String(ses.deposit_amount) : '');
   const [edit, setEdit] = useState({ name: room.name, code: room.code || '', type });
   const [busy, setBusy] = useState(false);
@@ -51,9 +53,8 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
       const rep: CloseReport = isQueued(res) ? { minutes: Math.round(ms / 60000), time_amount: tt0.timeCost, items_amount: tt0.itemsCost, discount_amount: tt0.discount, service_amount: tt0.service, total: tt0.total, deposit: dep0, remaining: tt0.total - dep0 } : res;
       if (isQueued(res)) toast('أوفلاين: الحساب اتحسب على الجهاز وهيتسجّل لما النت يرجع', true);
       const endAt = Date.now();
-      const lines: ReceiptData['lines'] = [['الوقت (' + rep.minutes + ' دقيقة)', rep.time_amount + ' جنيه']];
-      if (rcSegs.length > 1) rcSegs.forEach((g) => { const m = Math.round(((g.ended_at ? new Date(g.ended_at).getTime() : endAt) - new Date(g.started_at).getTime()) / 60000); if (m > 0) lines.push(['   ' + tierLabel(g.controllers) + (g.vip ? ' · VIP' : '') + ' · ' + m + ' د', '', 'sub']); });
-      rcItems.forEach((x) => lines.push([x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']));
+      const lines: ReceiptData['lines'] = timeReceiptLines(timeBreakdown(rcSegs, ses.room_type || type, rates, endAt, rep.time_amount, rep.minutes), tierLabel);
+      rcItems.forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' جنيه']));
       const tt: ReceiptData['totals'] = rep.discount_amount || rep.service_amount ? [['المجموع', rep.time_amount + rep.items_amount + ' جنيه']] : [];
       if (rep.discount_amount) tt.push(['الخصم', '− ' + rep.discount_amount + ' جنيه']);
       if (rep.service_amount) tt.push(['الخدمة', '+ ' + rep.service_amount + ' جنيه']);
@@ -119,6 +120,11 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
               </>)}
             </div>))}
           {!sItems.length && <div className="muted">مفيش أصناف على الجلسة لحد دلوقتي</div>}
+        </div>
+        <div className="r-add">
+          <input className="mini-in" inputMode="numeric" placeholder="مبلغ" aria-label="مبلغ إضافي" value={chAmt} onChange={(e) => setChAmt(e.target.value)} />
+          <input className="mini-in wide" maxLength={50} placeholder="السبب (مطلوب)" aria-label="سبب المبلغ الإضافي" value={chWhy} onChange={(e) => setChWhy(e.target.value)} />
+          <button className="btn small ghost" disabled={busy || !can('add_items')} onClick={() => { const a = digits(chAmt)[0] || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => svc.addCharge(ses.id, a, w), 'اتضاف ' + a + ' جنيه: ' + w, 'فشل الإضافة').then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
         </div>
         <DrinkPicker resetKey={ses.id + ':' + sItems.length} disabled={busy || !can('add_items')} onPick={(c, q) => run(() => svc.addItem(ses.id, c.name, c.price, q), 'اتضاف: ' + c.name, 'فشل الإضافة')} />
 
