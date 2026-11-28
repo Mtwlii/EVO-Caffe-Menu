@@ -22,10 +22,10 @@ import { isConfigured } from '@/shared/lib/supabase';
 import { useToast } from '@/shared/ui/useToast';
 
 type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'history' | 'shiftrep' | 'venue' | 'staff' | 'settings' | 'account';
-const TABS: { id: TabId; label: string; admin?: boolean; soon?: string }[] = [
-  { id: 'menu', label: 'المنيو', admin: true }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'tables', label: 'الترابيزات' }, { id: 'orders', label: 'الطلبات' },
+const TABS: { id: TabId; label: string; admin?: boolean; perm?: string; soon?: string }[] = [
+  { id: 'menu', label: 'المنيو', perm: 'menu_edit' }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'tables', label: 'الترابيزات' }, { id: 'orders', label: 'الطلبات' },
   { id: 'sale', label: 'بيع سريع' }, { id: 'ops', label: 'الحضور والمالية' }, { id: 'stock', label: 'المخزون' },
-  { id: 'dash', label: 'التقارير', admin: true }, { id: 'history', label: 'سجل الإيصالات', admin: true }, { id: 'shiftrep', label: 'تقرير الوردية' }, { id: 'venue', label: 'الغرف والترابيزات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
+  { id: 'dash', label: 'التقارير', admin: true }, { id: 'history', label: 'سجل الإيصالات', perm: 'reprint' }, { id: 'shiftrep', label: 'تقرير الوردية' }, { id: 'venue', label: 'الغرف والترابيزات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
 ];
 
 export function AdminShell() {
@@ -52,7 +52,7 @@ export function AdminShell() {
   } : null;
   useLabelSwap(String(cfg.labels || ''), cfg.currency, view === 'app');
   const out = () => { signOut(); setRole(null); setView('login'); };
-  const tabs = TABS.filter((t) => role === 'admin' || !t.admin);
+  const tabs = TABS.filter((t) => role === 'admin' || (!t.admin && (!t.perm || permOn(cfg.cashier_perms, t.perm))));
   const cur = TABS.find((t) => t.id === tab)!;
   return (
     <BusyProvider tab={tab} enabled={view === 'app'}>

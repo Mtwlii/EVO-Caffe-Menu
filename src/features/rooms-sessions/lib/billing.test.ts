@@ -14,7 +14,7 @@ assert.ok(timeCostOf(rp, 'ps5', rates, t0 + 2 * H) > 0);
 assert.equal(itemsCostOf([{ id: 1, session_id: 's', name: 'a', price: 10, qty: 2 }, { id: 2, session_id: 's', name: 'b', price: 5, qty: 1, voided_at: 'x' }]), 20);
 assert.equal(adjCalc('percent', 10, 200), 20); assert.equal(adjCalc('amount', 500, 200), 200); assert.equal(adjCalc('', 5, 200), 0);
 const t = sessionTotals(segs, [{ id: 1, session_id: 's', name: 'a', price: 10, qty: 2 }], 'ps5', rates, { kind: 'percent', val: 10 }, { kind: 'amount', val: 5 }, t0 + 2 * H);
-assert.equal(t.total, Math.round(120 - 12 + 5));
+assert.equal(t.total, Math.round(120 - 10 + 5)); // discount is 10% of the PS time (100), not of time + items
 assert.equal(fmtDur(3725000), '1:02:05'); assert.equal(fmtDur(65000), '01:05');
 assert.deepEqual(digits('٣٠ جنيه'), [30]);
 console.log('billing ok');
@@ -23,3 +23,9 @@ assert.equal(needsControllerConfirm({ pending_controllers: true }), true);
 assert.equal(needsControllerConfirm({ pending_controllers: false }), false);
 assert.equal(needsControllerConfirm({ pending_controllers: true, ended_at: 'x' }), false);
 assert.equal(needsControllerConfirm(undefined), false);
+// M17: discount applies to the PS time only
+{ const rates = { 'ps4|2': 60 }; const t0 = Date.now(); const segs = [{ id: 1, session_id: 's', controllers: 2, started_at: new Date(t0 - 3600000).toISOString(), ended_at: new Date(t0).toISOString() }];
+  const items = [{ id: 1, session_id: 's', name: 'x', price: 100, qty: 1 }];
+  const tt = sessionTotals(segs as any, items as any, 'ps4', rates, { kind: 'percent', val: 50 }, { kind: '', val: 0 }, t0);
+  assert.equal(tt.discount, 30); assert.equal(tt.total, 130);
+  assert.equal(sessionTotals(segs as any, items as any, 'ps4', rates, { kind: 'amount', val: 500 }, { kind: '', val: 0 }, t0).discount, 60); }

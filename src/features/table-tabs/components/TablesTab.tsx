@@ -71,7 +71,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
         <div className="r-add">
           <input className="mini-in" inputMode="numeric" placeholder="مبلغ" aria-label="مبلغ إضافي" value={chAmt} onChange={(e) => setChAmt(e.target.value)} />
           <input className="mini-in wide" maxLength={50} placeholder="السبب (مطلوب)" aria-label="سبب المبلغ الإضافي" value={chWhy} onChange={(e) => setChWhy(e.target.value)} />
-          <button className="btn small ghost" disabled={busy || !can('add_items')} onClick={() => { const a = parseInt(chAmt, 10) || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => addTabCharge(tab.id, a, w), 'اتضاف ' + a + ' جنيه: ' + w).then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
+          <button className="btn small ghost" disabled={busy || !can('charge')} onClick={() => { const a = parseInt(chAmt, 10) || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => addTabCharge(tab.id, a, w), 'اتضاف ' + a + ' جنيه: ' + w).then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
         </div>
         <DrinkPicker resetKey={tab.id + ':' + items.length} disabled={busy || !can('add_items')} onPick={(c, q) => run(() => addTabItem(tab.id, c.name, c.price, q), 'اتضاف: ' + c.name)} />
         <div className="r-adj">
@@ -79,7 +79,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
           <input className="mini-in" inputMode="numeric" placeholder="0" aria-label="قيمة الخصم" value={dv} onChange={(e) => setDv(e.target.value)} />
         </div>
         <button className="btn" disabled={busy || !can('sale') || !items.filter((i) => !i.voided_at).length} onClick={close}>إنهاء وتحصيل</button>
-        {cancelWhy === null ? <button className="btn small ghost danger" disabled={busy || !can('sale')} onClick={() => setCancelWhy('')}>إلغاء الحساب بدون دفع</button> : (
+        {cancelWhy === null ? <button className="btn small ghost danger" disabled={busy || !can('cancel')} onClick={() => setCancelWhy('')}>إلغاء الحساب بدون دفع</button> : (
           <div className="r-add">
             <input className="mini-in wide" maxLength={120} placeholder="سبب الإلغاء بدون دفع (مطلوب)" aria-label="سبب الإلغاء بدون دفع" value={cancelWhy} onChange={(e) => setCancelWhy(e.target.value)} />
             <button className="btn small ghost danger" disabled={busy} onClick={() => { const r = cancelWhy.trim(); if (r.length < 2) return toast('اكتب سبب الإلغاء', true); run(() => cancelTab(tab.id, r), 'ترابيزة ' + tab.table_no + ' اتقفلت من غير دفع: ' + r); }}>تأكيد الإلغاء</button>

@@ -21,7 +21,7 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
   const [busy, setBusy] = useState(false);
   const loadHist = () => permHistory().then((rows) => setHist((rows || []).map((r) => {
     const f = r.detail.from || {}, t = r.detail.to || {}; const ch: string[] = [];
-    PERMS.forEach(([k, label]) => { const a = f[k] !== false, b = t[k] !== false; if (a !== b) ch.push(label + (b ? ' ✓' : ' ✗')); });
+    PERMS.forEach(([k, label]) => { const a = permOn(f, k), b = permOn(t, k); if (a !== b) ch.push(label + (b ? ' ✓' : ' ✗')); });
     return new Date(r.at).toLocaleString('ar-EG') + ' · ' + String(r.actor).split('@')[0] + ' · ' + (ch.join('، ') || 'بدون تغيير');
   }))).catch(() => {});
   useEffect(() => { loadConfig().then((c) => { setCfg(c); setTypesTxt(typesToText(c.room_types)); setShiftsTxt(c.shifts.join('\n')); setPerms(c.cashier_perms); }); loadHist(); }, []);

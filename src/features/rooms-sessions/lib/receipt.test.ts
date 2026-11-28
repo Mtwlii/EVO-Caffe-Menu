@@ -24,3 +24,22 @@ assert.equal(brp.groups.length, 1); assert.equal(brp.amount, 60);
 const bt = timeBreakdown(mixed, 'ps5', rates, t0 + 3600000, 51);
 assert.equal(bt.groups.reduce((a, g) => a + g.amount, 0), 51);
 console.log('receipt ok');
+// M17: printed rates are the configured/frozen ones, never back-computed from rounded amounts (1-minute segments)
+{ const rates = { 'ps4|2': 40, 'ps4|4': 60 }; const t0 = new Date(2026, 10, 28, 10, 0).getTime(); const m = (n: number) => t0 + n * 60000; const iso = (n: number) => new Date(m(n)).toISOString();
+  const segs = [
+    { id: 1, session_id: 's', controllers: 2, started_at: iso(0), ended_at: iso(1) },     // 1 min single
+    { id: 2, session_id: 's', controllers: 4, started_at: iso(1), ended_at: iso(2) },     // 1 min double
+    { id: 3, session_id: 's', controllers: 2, started_at: iso(2), ended_at: iso(32) },    // 30 min single
+  ];
+  const bd = timeBreakdown(segs as any, 'ps4', rates, m(32), 1 + 1 + 20, 32);
+  assert.deepEqual(bd.groups.map((g) => g.rate), [40, 60, 40]);
+  assert.equal(bd.groups.reduce((a, g) => a + g.amount, 0), 22);
+  // a frozen rate wins over today's configured rate (rate edited after the segment started)
+  const frozen = [{ ...segs[2], rate: 35 }];
+  assert.equal(timeBreakdown(frozen as any, 'ps4', rates, m(32), 18, 30).groups[0].rate, 35);
+  // after a room move to another device type each part keeps its own type's rate
+  const mv = [{ ...segs[0], ended_at: iso(30), room_id: 1, room_type: 'ps4' }, { id: 2, session_id: 's', controllers: 2, started_at: iso(30), ended_at: iso(60), room_id: 5, room_type: 'ps5' }];
+  const r2 = { ...rates, 'ps5|2': 50 };
+  const b2 = timeBreakdown(mv as any, 'ps5', r2, m(60), 45, 60);
+  assert.deepEqual(b2.groups.map((g) => [g.room_id, g.rate]), [[1, 40], [5, 50]]);
+  assert.equal(timeReceiptLines(b2, (c) => 'فردي', (g) => 'غرفة ' + g.room_id)[0][0].startsWith('غرفة 1 · فردي'), true); }

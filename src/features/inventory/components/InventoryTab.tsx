@@ -8,7 +8,7 @@ import { bulkStock, countStock, listStock, loadCosts, loadMenuLite, loadMoves, l
 
 type Menu = { id: number; name: string; prices: number[] };
 
-function ItemRow({ i, admin, reload }: { i: StockItem; admin: boolean; reload: () => void }) {
+function ItemRow({ i, admin, canEdit, reload }: { i: StockItem; admin: boolean; canEdit?: boolean; reload: () => void }) {
   const { toast, can } = useAdmin();
   const [q, setQ] = useState(''); const [note, setNote] = useState(''); const [edit, setEdit] = useState(false);
   const [f, setF] = useState({ name: i.name, unit: i.unit, min: fq(i.min_level), cost: fq(i.cost) });
@@ -23,17 +23,17 @@ function ItemRow({ i, admin, reload }: { i: StockItem; admin: boolean; reload: (
       <input className="price-in" inputMode="decimal" placeholder="الكمية" value={q} onChange={(e) => setQ(e.target.value)} />
       <input className="m-in" maxLength={80} placeholder="سبب (للصادر/الهالك)" value={note} onChange={(e) => setNote(e.target.value)} />
       <button className="btn small" disabled={!ok} onClick={mv('in')}>وارد</button><button className="btn small ghost" disabled={!ok} onClick={mv('out')}>صادر</button><button className="btn small ghost danger" disabled={!ok} onClick={mv('waste')}>هالك</button>
-      {admin && !edit && <><button className="btn small ghost" onClick={() => setEdit(true)}>تعديل</button>
+      {canEdit && !edit && <><button className="btn small ghost" onClick={() => setEdit(true)}>تعديل</button>
         <button className="btn small ghost danger" onClick={() => window.confirm('إيقاف ' + i.name + '؟ الوصفات المرتبطة هتفضل لكن مش هتتحسب.') && save(false)}>إيقاف</button></>}
-      {admin && edit && <>
+      {canEdit && edit && <>
         <input className="m-in" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><input className="mini-in" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} />
-        <input className="price-in" inputMode="decimal" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /><input className="price-in" inputMode="decimal" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} />
+        <input className="price-in" inputMode="decimal" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} />{admin && <input className="price-in" inputMode="decimal" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} />}
         <button className="btn small" onClick={() => save(true)}>حفظ</button><button className="btn small ghost" onClick={() => setEdit(false)}>إلغاء</button></>}
     </div>
   );
 }
 
-function NewItem({ reload }: { reload: () => void }) {
+function NewItem({ reload, admin }: { reload: () => void; admin?: boolean }) {
   const { toast } = useAdmin();
   const [f, setF] = useState({ name: '', unit: '', min: '', cost: '' });
   const go = async () => { if (!f.name.trim()) return; try { await saveItem({ id: null, name: f.name, unit: f.unit, min: num(f.min) || 0, active: true, cost: num(f.cost) || 0 }); toast('اتضاف'); setF({ name: '', unit: '', min: '', cost: '' }); reload(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
@@ -42,7 +42,7 @@ function NewItem({ reload }: { reload: () => void }) {
       <input className="m-in" maxLength={80} placeholder="الاسم (مثال: لبن)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <input className="mini-in" maxLength={20} placeholder="الوحدة" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} />
       <input className="price-in" inputMode="decimal" placeholder="الحد الأدنى" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} />
-      <input className="price-in" inputMode="decimal" placeholder="تكلفة الوحدة" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} />
+      {admin && <input className="price-in" inputMode="decimal" placeholder="تكلفة الوحدة" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} />}
       <button className="btn small" onClick={go}>إضافة</button></div>
   );
 }
@@ -141,7 +141,7 @@ function BulkStock({ reload }: { reload: () => void }) {
 }
 
 export function InventoryTab() {
-  const { role, toast } = useAdmin(); const admin = role === 'admin';
+  const { role, toast, can } = useAdmin(); const admin = role === 'admin'; const canEdit = admin || can('stock_edit');
   const [items, setItems] = useState<StockItem[] | null>(null); const [menu, setMenu] = useState<Menu[]>([]); const [moves, setMoves] = useState<Move[]>([]);
   const reload = useCallback(() => {
     listStock().then((r) => setItems(r || [])).catch((e) => toast('تعذر التحميل: ' + e.message, true));
@@ -154,10 +154,10 @@ export function InventoryTab() {
     <div>
       <div className="ops-sec"><h3>المخزون</h3>
         {low.length > 0 && <div className="bill-row total">{'⚠ تحت الحد الأدنى: ' + low.map((i) => i.name + (admin ? ' (' + fq(i.qty) + ' ' + i.unit + ')' : '')).join('، ')}</div>}
-        {act.map((i) => <ItemRow key={i.id + ':' + i.qty + i.name} i={i} admin={admin} reload={reload} />)}
+        {act.map((i) => <ItemRow key={i.id + ':' + i.qty + i.name} i={i} admin={admin} canEdit={canEdit} reload={reload} />)}
         {!act.length && <div className="muted">مفيش أصناف مخزون لسه</div>}
         {admin && act.length > 0 && <div className="cur">{'قيمة المخزون بالتكلفة: ' + stockValue(items) + ' جنيه'}</div>}
-        {admin && <NewItem reload={reload} />}
+        {canEdit && <NewItem reload={reload} admin={admin} />}
         <BulkStock reload={reload} />
         <Count items={act} admin={admin} reload={reload} />
       </div>

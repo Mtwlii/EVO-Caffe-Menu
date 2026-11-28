@@ -9,7 +9,7 @@ type Menu = { cats: Cat[]; items: Item[] };
 type Act = (p: Promise<unknown>, ok: string) => Promise<void>;
 
 function ItemRow({ it, rows, ri, act }: { it: Item; rows: Item[]; ri: number; act: Act }) {
-  const { toast } = useAdmin();
+  const { toast, can } = useAdmin();
   const [name, setName] = useState(it.name); const [pr, setPr] = useState(it.prices.join('/')); const [ds, setDs] = useState(it.descr || ''); const [im, setIm] = useState(it.image_url || '');
   const [oos, setOos] = useState(!!it.out_of_stock); const [hd, setHd] = useState(!!it.hidden); const [hi, setHi] = useState(!!it.highlight);
   const sub = it.kind === 'sub';
@@ -32,13 +32,13 @@ function ItemRow({ it, rows, ri, act }: { it: Item; rows: Item[]; ri: number; ac
       <button className="btn small" onClick={save}>حفظ</button>
       <button className="btn small ghost" onClick={() => ri > 0 && act(swapSort('menu_items', it, rows[ri - 1]), 'اتحرك')}>↑</button>
       <button className="btn small ghost" onClick={() => ri < rows.length - 1 && act(swapSort('menu_items', it, rows[ri + 1]), 'اتحرك')}>↓</button>
-      <button className="btn small ghost danger" onClick={() => window.confirm('حذف "' + it.name + '"؟') && act(del('menu_items', it.id), 'اتحذف')}>حذف</button>
+      <button className="btn small ghost danger" disabled={!can('menu_delete')} onClick={() => window.confirm('حذف "' + it.name + '"؟') && act(del('menu_items', it.id), 'اتحذف')}>حذف</button>
     </div>
   );
 }
 
 function NewItem({ cat, rows, act }: { cat: Cat; rows: Item[]; act: Act }) {
-  const { toast } = useAdmin();
+  const { toast, can } = useAdmin();
   const [n, setN] = useState(''); const [p, setP] = useState(''); const [k, setK] = useState('item');
   const go = () => {
     const ps = k === 'sub' ? [] : parsePrices(p);
@@ -55,7 +55,7 @@ function NewItem({ cat, rows, act }: { cat: Cat; rows: Item[]; act: Act }) {
 }
 
 function CatBox({ c, ci, cats, items, q, act }: { c: Cat; ci: number; cats: Cat[]; items: Item[]; q: string; act: Act }) {
-  const { toast } = useAdmin();
+  const { toast, can } = useAdmin();
   const [ar, setAr] = useState(c.name_ar); const [en, setEn] = useState(c.name_en || ''); const [nav, setNav] = useState(c.nav_ar || ''); const [hid, setHid] = useState(!!c.hidden);
   const rows = items.filter((i) => i.category_id === c.id);
   const shown = rows.filter((i) => !q || matches(i.name, q));
@@ -70,7 +70,7 @@ function CatBox({ c, ci, cats, items, q, act }: { c: Cat; ci: number; cats: Cat[
         <button className="btn small" onClick={() => act(patch('menu_categories', c.id, { name_ar: ar.trim() || c.name_ar, name_en: en.trim(), nav_ar: nav.trim(), hidden: hid }), 'اتحفظ القسم')}>حفظ القسم</button>
         <button className="btn small ghost" onClick={() => ci > 0 && act(swapSort('menu_categories', c, cats[ci - 1]), 'اتحرك')}>↑</button>
         <button className="btn small ghost" onClick={() => ci < cats.length - 1 && act(swapSort('menu_categories', c, cats[ci + 1]), 'اتحرك')}>↓</button>
-        <button className="btn small ghost danger" onClick={() => window.confirm('حذف قسم "' + c.name_ar + '" وكل أصنافه؟') && act(del('menu_categories', c.id), 'اتحذف القسم')}>حذف القسم</button>
+        <button className="btn small ghost danger" disabled={!can('menu_delete')} onClick={() => window.confirm('حذف قسم "' + c.name_ar + '" وكل أصنافه؟') && act(del('menu_categories', c.id), 'اتحذف القسم')}>حذف القسم</button>
       </div>
       {shown.map((it) => <ItemRow key={it.id + ':' + it.name + it.prices.join()} it={it} rows={rows} ri={rows.indexOf(it)} act={act} />)}
       {!q && <NewItem cat={c} rows={rows} act={act} />}
@@ -81,7 +81,7 @@ function CatBox({ c, ci, cats, items, q, act }: { c: Cat; ci: number; cats: Cat[
 
 /** Menu editor (admin): live menu_categories / menu_items CRUD. The customer menu reads the same tables. */
 export function MenuEditorTab() {
-  const { toast } = useAdmin();
+  const { toast, can } = useAdmin();
   const [m, setM] = useState<Menu | null>(null); const [q, setQ] = useState('');
   const [cId, setCId] = useState(''); const [cAr, setCAr] = useState(''); const [cEn, setCEn] = useState('');
   const reload = useCallback(() => loadMenuAdmin().then(setM).catch((e) => toast('فشل تحميل المنيو: ' + e.message, true)), [toast]);

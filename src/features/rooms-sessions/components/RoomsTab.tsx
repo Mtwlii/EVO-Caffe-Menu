@@ -35,7 +35,7 @@ export function RoomsTab() {
           return <button key={t} className={'btn small ' + (only === t ? '' : 'ghost')} style={{ width: 'auto' }} onClick={() => setOnly(t)}>{typeLabel(t) + ' (' + busyN + '/' + rs.length + ')'}</button>;
         })}
       </div>
-      {d.rooms.filter((r) => !only || (r.room_type || typeIds[0]) === only).map((r) => <RoomCard key={r.id + ':' + (open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={open.find((x) => x.room_id === r.id)} today={d.today?.[r.id] || 0} segs={d.segs} items={d.items} rates={d.rates} reload={reload} />)}
+      {d.rooms.filter((r) => !only || (r.room_type || typeIds[0]) === only).map((r) => <RoomCard key={r.id + ':' + (open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={open.find((x) => x.room_id === r.id)} today={d.today?.[r.id] || 0} freeRooms={d.rooms.filter((x) => x.id !== r.id && !open.some((o) => o.room_id === x.id))} names={Object.fromEntries(d.rooms.map((x) => [x.id, x.name]))} segs={d.segs} items={d.items} rates={d.rates} reload={reload} />)}
       <div className="room adm-only">
         <div className="r-title">ضيف غرفة جديدة</div>
         <div className="r-add">

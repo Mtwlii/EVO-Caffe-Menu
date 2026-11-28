@@ -60,3 +60,5 @@ export const addCharge = (sessionId: string, amount: number, reason: string) => 
 export const setClients = (sessionId: string, clients: number, name: string | null) => rpc('set_session_clients', { p_session_id: sessionId, p_clients: Math.min(Math.max(clients, 1), 50), p_name: name });
 /** Cancel a running session without payment, reason required (migration 030). Needs the `close` permission. */
 export const cancelSession = (sessionId: string, reason: string) => rpc('cancel_room_session', { p_session_id: sessionId, p_reason: reason });
+/** Move a running session (time, items, charges, clients) to another FREE room (migration 031). Needs the `move` permission. */
+export const moveSession = (sessionId: string, toRoom: number) => rpc('move_room_session', { p_session_id: sessionId, p_to_room: toRoom });
