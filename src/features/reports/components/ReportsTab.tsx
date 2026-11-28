@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { who } from '@/features/attendance-expenses';
 import { downloadCsv } from '@/shared/lib/csv';
-import { barPct, monthStart, totals, ymd, type Dashboard } from '../lib/dash';
+import { barPct, monthStart, presetRange, totals, ymd, type Dashboard } from '../lib/dash';
 import { downloadFullBackup } from '@/features/backups';
 import { loadDashboard } from '../services/dashboard';
 
@@ -26,6 +26,7 @@ export function ReportsTab() {
       <div className="row"><div className="cur">من</div><input className="mini-in" type="date" value={d1} onChange={(e) => setD1(e.target.value)} /><div className="cur">إلى</div><input className="mini-in" type="date" value={d2} onChange={(e) => setD2(e.target.value)} />
         <button className="btn small ghost" onClick={() => { const n = ymd(new Date()); setD1(n); setD2(n); run(n, n); }}>النهارده</button>
         <button className="btn small ghost" onClick={() => { const a = ymd(monthStart(new Date())), b = ymd(new Date()); setD1(a); setD2(b); run(a, b); }}>الشهر ده</button>
+        {([['آخر 7 أيام', 6], ['الشهر اللي فات', -1], ['السنة دي', -2], ['آخر 12 شهر', -3]] as [string, number][]).map(([l, k]) => <button key={l} className="btn small ghost" onClick={() => { const [a, b] = presetRange(k, new Date()); setD1(a); setD2(b); run(a, b); }}>{l}</button>)}
         <button className="btn small" onClick={() => run(d1, d2)}>اعرض</button></div>
       {err && <div className="muted">{'تعذر التحميل: ' + err}</div>}
       {!d && !err && <div className="muted">بيحمّل...</div>}

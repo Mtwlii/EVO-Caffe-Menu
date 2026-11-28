@@ -13,3 +13,10 @@ export function totals(days: Day[]) {
 export const barPct = (v: number, max: number) => Math.round((Number(v) / Math.max(max, 1)) * 100);
 export const ymd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 export const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
+/** Report presets as [from, to] dates. k>=0: last k+1 days; -1: previous calendar month; -2: this year so far; -3: last 12 months (the RPC allows up to 366 days). */
+export function presetRange(k: number, now: Date): [string, string] {
+  if (k >= 0) { const s = new Date(now); s.setDate(s.getDate() - k); return [ymd(s), ymd(now)]; }
+  if (k === -1) return [ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)), ymd(new Date(now.getFullYear(), now.getMonth(), 0))];
+  if (k === -2) return [ymd(new Date(now.getFullYear(), 0, 1)), ymd(now)];
+  const s = new Date(now); s.setFullYear(s.getFullYear() - 1); s.setDate(s.getDate() + 1); return [ymd(s), ymd(now)];
+}

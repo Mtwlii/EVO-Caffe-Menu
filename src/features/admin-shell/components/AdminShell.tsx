@@ -12,16 +12,17 @@ import { MenuEditorTab } from '@/features/menu-editor';
 import { InventoryTab } from '@/features/inventory';
 import { OpsTab } from '@/features/attendance-expenses';
 import { ReportsTab } from '@/features/reports';
+import { HistoryTab } from '@/features/receipt-history';
 import { OfflineBanner } from '@/features/offline-queue';
 import { StaffTab } from '@/features/staff';
 import { isConfigured } from '@/shared/lib/supabase';
 import { useToast } from '@/shared/ui/useToast';
 
-type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'staff' | 'settings' | 'account';
+type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'history' | 'staff' | 'settings' | 'account';
 const TABS: { id: TabId; label: string; admin?: boolean; soon?: string }[] = [
   { id: 'menu', label: 'المنيو', admin: true }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'tables', label: 'الترابيزات' }, { id: 'orders', label: 'الطلبات' },
   { id: 'sale', label: 'بيع سريع' }, { id: 'ops', label: 'الحضور والمالية' }, { id: 'stock', label: 'المخزون' },
-  { id: 'dash', label: 'التقارير', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
+  { id: 'dash', label: 'التقارير', admin: true }, { id: 'history', label: 'سجل الإيصالات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
 ];
 
 export function AdminShell() {
@@ -65,6 +66,7 @@ export function AdminShell() {
             {tab === 'stock' && <InventoryTab />}
             {tab === 'ops' && <OpsTab />}
             {tab === 'dash' && <ReportsTab />}
+            {tab === 'history' && <HistoryTab />}
             {tab === 'rooms' && <RoomsTab />}
             {tab === 'tables' && <TablesTab />}
             {tab === 'sale' && <QuickSaleTab />}

@@ -6,3 +6,11 @@ assert.equal(totals([]).margin, null);
 assert.equal(barPct(50, 200), 25); assert.equal(barPct(5, 0), 500);
 assert.equal(ymd(new Date(2026, 10, 3)), '2026-11-03');
 console.log('dash ok');
+import { presetRange as pr } from './dash';
+import { test as t2 } from 'node:test';
+t2('presetRange', () => {
+  assert.deepEqual(pr(-1, new Date(2026, 10, 28)), ['2026-10-01', '2026-10-31']);
+  assert.deepEqual(pr(-2, new Date(2026, 10, 28)), ['2026-01-01', '2026-11-28']);
+  assert.deepEqual(pr(6, new Date(2026, 10, 28)), ['2026-11-22', '2026-11-28']);
+  assert.deepEqual(pr(-3, new Date(2026, 10, 28)), ['2025-11-29', '2026-11-28']);
+});
