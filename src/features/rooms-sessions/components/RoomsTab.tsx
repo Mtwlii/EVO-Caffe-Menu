@@ -11,6 +11,7 @@ export function RoomsTab() {
   const { toast, typeIds, typeLabel } = useAdmin();
   const [d, setD] = useState<RoomsData | null>(null);
   const { items: queued } = useQueue();
+  const [only, setOnly] = useState('');
   const [n, setN] = useState({ name: '', code: '', type: typeIds[0] });
   const reload = useCallback(() => { loadRooms().then(setD).catch((e) => toast('فشل تحميل الغرف: ' + (e.offline ? 'مفيش نت' : e.message), true)); }, [toast]);
   useEffect(reload, [reload]);
@@ -27,7 +28,14 @@ export function RoomsTab() {
       {d.cachedAt && <p className="muted">{'أوفلاين: معروض من آخر نسخة محفوظة (' + new Date(d.cachedAt).toLocaleTimeString('ar-EG') + ')'}</p>}
       <ShiftBar shift={d.shift} past={d.past} reload={reload} />
       <RatesEditor rates={d.rates} reload={reload} />
-      {d.rooms.map((r) => <RoomCard key={r.id + ':' + (open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={open.find((x) => x.room_id === r.id)} segs={d.segs} items={d.items} rates={d.rates} reload={reload} />)}
+      <div className="rep-seg r-types" role="tablist">
+        <button className={'btn small ' + (only ? 'ghost' : '')} style={{ width: 'auto' }} onClick={() => setOnly('')}>{'الكل (' + d.rooms.length + ')'}</button>
+        {typeIds.filter((t) => d.rooms.some((r) => (r.room_type || typeIds[0]) === t)).map((t) => {
+          const rs = d.rooms.filter((r) => (r.room_type || typeIds[0]) === t); const busyN = rs.filter((r) => open.some((x) => x.room_id === r.id)).length;
+          return <button key={t} className={'btn small ' + (only === t ? '' : 'ghost')} style={{ width: 'auto' }} onClick={() => setOnly(t)}>{typeLabel(t) + ' (' + busyN + '/' + rs.length + ')'}</button>;
+        })}
+      </div>
+      {d.rooms.filter((r) => !only || (r.room_type || typeIds[0]) === only).map((r) => <RoomCard key={r.id + ':' + (open.find((x) => x.room_id === r.id)?.id || '')} room={r} ses={open.find((x) => x.room_id === r.id)} segs={d.segs} items={d.items} rates={d.rates} reload={reload} />)}
       <div className="room adm-only">
         <div className="r-title">ضيف غرفة جديدة</div>
         <div className="r-add">

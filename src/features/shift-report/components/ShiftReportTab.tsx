@@ -79,9 +79,9 @@ export function ShiftReportTab() {
             {f.scope === 'cafe' && <div className="dash-card"><div className="dash-k">ملغي ({rep.totals.voidedCount})</div><div className="dash-v">{money(rep.totals.voidedTotal)}</div></div>}
           </div>
           {f.scope === 'ps' ? (
-            <table className="rep-t"><thead><tr><th>الغرفة</th><th>النوع</th><th>فتح</th><th>قفل</th><th>المدة</th><th>المبلغ</th><th>الموظف</th></tr></thead>
-              <tbody>{rep.roomLines.map((r) => <tr key={r.id}><td>{r.name}</td><td>{tl(r.type)}</td><td>{clock(r.start)}</td><td>{r.end ? clock(r.end) : ''}</td><td>{hm(r.minutes)}</td><td>{money(r.amount)}</td><td>{who(r.staff)}</td></tr>)}
-                {!rep.roomLines.length && <tr><td colSpan={7} className="muted">مفيش فواتير في الفترة دي</td></tr>}</tbody></table>
+            <table className="rep-t"><thead><tr><th>الغرفة</th><th>النوع</th><th>فتح</th><th>قفل</th><th>العملاء</th><th>المدة</th><th>المبلغ</th><th>الموظف</th></tr></thead>
+              <tbody>{rep.roomLines.map((r) => <tr key={r.id}><td>{r.name}</td><td>{tl(r.type)}</td><td>{clock(r.start)}</td><td>{r.end ? clock(r.end) : ''}</td><td>{r.clients}{r.customer ? ' · ' + r.customer : ''}</td><td>{hm(r.minutes)}</td><td>{money(r.amount)}</td><td>{who(r.staff)}</td></tr>)}
+                {!rep.roomLines.length && <tr><td colSpan={8} className="muted">مفيش فواتير في الفترة دي</td></tr>}</tbody></table>
           ) : (
             <table className="rep-t"><thead><tr><th>#</th><th>المكان</th><th>العميل</th><th>فتح</th><th>قفل</th><th>المبلغ</th><th>الموظف</th></tr></thead>
               <tbody>{rep.saleLines.map((s) => <tr key={s.id} className={s.voided ? 'rep-void' : ''}><td>{s.id}</td><td>{s.place}</td><td>{s.customer}</td><td>{clock(s.open)}</td><td>{clock(s.at)}</td><td>{money(s.amount)}{s.voided ? ' (ملغي)' : ''}</td><td>{who(s.staff)}</td></tr>)}

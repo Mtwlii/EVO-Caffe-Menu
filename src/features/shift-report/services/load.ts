@@ -7,10 +7,10 @@ const DAY = 86400000;
 export async function loadRaw(fromMs: number, toMs: number): Promise<RawData> {
   const a = q(new Date(fromMs - DAY).toISOString()), b = q(new Date(toMs + DAY).toISOString());
   const [rooms, sales, tabs, openRooms, rn] = await Promise.all([
-    api<RRoom[]>('/rest/v1/room_sessions?select=id,room_id,room_type,started_at,ended_at,amount,closed_by&ended_at=gte.' + a + '&started_at=lt.' + b + '&order=ended_at&limit=2000'),
+    api<RRoom[]>('/rest/v1/room_sessions?select=id,room_id,room_type,started_at,ended_at,amount,closed_by,clients,client_name&ended_at=gte.' + a + '&started_at=lt.' + b + '&order=ended_at&limit=2000'),
     api<RSale[]>('/rest/v1/sales?select=id,at,kind,label,customer_name,total,actor,voided_at,void_reason&at=gte.' + a + '&at=lt.' + b + '&order=at&limit=2000'),
     api<RTab[]>('/rest/v1/table_tabs?select=id,table_no,opened_at,closed_at,opened_by,closed_by,sale_id,cancelled,cancel_reason&or=(closed_at.is.null,closed_at.gte.' + a + ')&opened_at=lt.' + b + '&limit=2000'),
-    api<RRoom[]>('/rest/v1/room_sessions?select=id,room_id,room_type,started_at,ended_at,amount,closed_by&ended_at=is.null'),
+    api<RRoom[]>('/rest/v1/room_sessions?select=id,room_id,room_type,started_at,ended_at,amount,closed_by,clients,client_name&ended_at=is.null'),
     api<{ id: number; name: string }[]>('/rest/v1/rooms?select=id,name'),
   ]);
   const need = (tabs || []).filter((x) => !x.sale_id).map((x) => x.id);

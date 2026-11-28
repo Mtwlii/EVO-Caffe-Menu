@@ -237,3 +237,4 @@ textarea{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:var(
   body.print-report .dash-card{background:#fff;border:1px solid #000;color:#000}
 }
 .rep-seg .btn{width:auto;flex:0 0 auto;min-width:0;padding:8px 14px}
+.r-clients{align-items:center}.r-cnt{min-width:28px;text-align:center;font-size:18px}.r-clients .btn{width:auto;min-width:40px}.r-types{margin:8px 0}

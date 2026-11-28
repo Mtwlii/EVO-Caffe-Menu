@@ -18,6 +18,7 @@ export function HistoryTab() {
   const [day, setDay] = useState(ago(0));
   const [h1, setH1] = useState('00:00'); const [h2, setH2] = useState('23:00');
   const [data, setData] = useState<HistoryData | null>(null); const [busy, setBusy] = useState(false);
+  const [dev, setDev] = useState('');
   const [kind, setKind] = useState<Pick>(null); const [no, setNo] = useState<number | null>(null);
   const [rc, setRc] = useState<ReceiptData | null>(null); const [sh, setSh] = useState<{ title: string; rep: ShiftReport; id: number } | null>(null);
   const run = (d = day, a = h1, b = h2) => {
@@ -68,8 +69,9 @@ export function HistoryTab() {
         </div>
         {kind === 'table' && (<><div className="name">3) اختار رقم الترابيزة</div>
           <div style={G}>{tableList.map((t) => <Btn key={t.no} on={no === t.no} label={t.no + (t.active ? '' : ' (أرشيف)')} n={countBy(rows, 'table', t.no)} f={() => setNo(t.no)} />)}</div></>)}
-        {kind === 'room' && (<><div className="name">3) اختار الغرفة (الحالية والمؤرشفة)</div>
-          <div style={G}>{data.roomList.map((r) => <Btn key={r.id} on={no === r.id} label={r.name + (r.active === false ? ' (أرشيف)' : '')} n={countBy(rows, 'room', r.id)} f={() => setNo(r.id)} />)}</div></>)}
+        {kind === 'room' && (<><div className="name">3) اختار نوع الجهاز ثم الغرفة (الحالية والمؤرشفة)</div>
+          <div className="row"><Btn on={!dev} label="كل الأجهزة" f={() => { setDev(''); setNo(null); }} />{cfg.room_types.map((t) => <Btn key={t.id} on={dev === t.id} label={t.label} f={() => { setDev(t.id); setNo(null); }} />)}</div>
+          <div style={G}>{data.roomList.filter((r) => !dev || (r.room_type || '') === dev).map((r) => <Btn key={r.id} on={no === r.id} label={r.name + (r.active === false ? ' (أرشيف)' : '')} n={countBy(rows, 'room', r.id)} f={() => setNo(r.id)} />)}</div></>)}
         {kind && kind !== 'shift' && !needNo && (<>
           <div className="name">{'الإيصالات (' + list.length + ') · الإجمالي ' + list.filter((r) => !r.voided).reduce((a, r) => a + r.total, 0) + ' جنيه'}</div>
           {list.map((r) => (

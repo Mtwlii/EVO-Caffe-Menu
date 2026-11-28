@@ -1,4 +1,4 @@
-export interface RRoom { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; closed_by?: string | null }
+export interface RRoom { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; closed_by?: string | null; clients?: number | null; client_name?: string | null }
 export interface RSale { id: number; at: string; kind: 'takeaway' | 'table' | 'order'; label: string; customer_name?: string | null; total: number; actor?: string | null; voided_at?: string | null; void_reason?: string | null }
 export interface RTab { id: string; table_no: number; opened_at: string; closed_at?: string | null; opened_by?: string | null; closed_by?: string | null; sale_id?: number | null; cancelled?: boolean; cancel_reason?: string | null; total?: number }
 export interface RawData { rooms: RRoom[]; sales: RSale[]; tabs: RTab[]; openRooms: RRoom[]; roomNames: Record<number, string> }
@@ -18,7 +18,7 @@ const within = (ms: number, f: Filters) => ms >= f.from && ms < f.to + 60000; //
 const staffOk = (who: string | null | undefined, f: Filters) => !f.staff || (who || '') === f.staff;
 const typeOk = (ty: string | null | undefined, f: Filters) => !f.type || (ty || '') === f.type;
 
-export interface RoomLine { id: string; name: string; type: string; start: string; end: string | null; minutes: number; amount: number; staff: string }
+export interface RoomLine { id: string; name: string; type: string; start: string; end: string | null; minutes: number; amount: number; staff: string; clients: number; customer: string }
 export interface SaleLine { id: number; at: string; open: string; place: string; customer: string; amount: number; staff: string; voided: boolean; reason: string }
 export interface TempLine { kind: 'tab' | 'room' | 'cancelled'; place: string; since: string; staff: string; amount: number | null; reason: string }
 export interface Report {
@@ -33,7 +33,7 @@ export const saleOpen = (s: RSale, tabBySale: Map<number, RTab>) => tabBySale.ge
 export function buildReport(d: RawData, f: Filters): Report {
   const tabBySale = new Map<number, RTab>(); d.tabs.forEach((x) => { if (x.sale_id) tabBySale.set(x.sale_id, x); });
   const roomLines: RoomLine[] = f.scope === 'ps' ? d.rooms.filter((r) => r.ended_at && typeOk(r.room_type, f) && staffOk(r.closed_by, f) && within(t(f.basis === 'open' ? r.started_at : r.ended_at), f))
-    .map((r) => ({ id: r.id, name: d.roomNames[r.room_id] || 'غرفة ' + r.room_id, type: r.room_type || '', start: r.started_at, end: r.ended_at, minutes: Math.max(0, Math.round((t(r.ended_at) - t(r.started_at)) / 60000)), amount: r.amount || 0, staff: r.closed_by || '' }))
+    .map((r) => ({ id: r.id, name: d.roomNames[r.room_id] || 'غرفة ' + r.room_id, type: r.room_type || '', start: r.started_at, end: r.ended_at, minutes: Math.max(0, Math.round((t(r.ended_at) - t(r.started_at)) / 60000)), amount: r.amount || 0, staff: r.closed_by || '', clients: r.clients || 1, customer: r.client_name || '' }))
     .sort((a, b) => (a.end! < b.end! ? -1 : 1)) : [];
   const all = f.scope === 'cafe' ? d.sales.filter((s) => staffOk(s.actor, f) && within(t(f.basis === 'open' ? saleOpen(s, tabBySale) : s.at), f)) : [];
   const saleLines: SaleLine[] = all.map((s) => ({ id: s.id, at: s.at, open: saleOpen(s, tabBySale), place: s.kind === 'order' ? 'طلب تطبيق' : s.kind === 'table' ? 'ترابيزة ' + s.label : 'تيك أواي', customer: s.customer_name || '', amount: s.total, staff: s.actor || '', voided: !!s.voided_at, reason: s.void_reason || '' }))

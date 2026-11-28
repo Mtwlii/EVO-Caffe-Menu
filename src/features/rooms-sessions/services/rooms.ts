@@ -4,7 +4,7 @@ import { callOrQueue } from '@/features/offline-queue';
 import { rkey, type Rates, type Segment, type SessionItem } from '../lib/billing';
 
 export interface Room { id: number; name: string; code?: string | null; room_type?: string; vip?: boolean; sort?: number; active?: boolean }
-export interface RoomSession { id: string; room_id: number; room_type?: string; started_at: string; paused_at?: string | null; ended_at?: string | null; deposit_amount?: number; carried_over?: boolean; /** opened by a customer order: the cashier still has to pick the controller count (migration 023) */ pending_controllers?: boolean }
+export interface RoomSession { id: string; room_id: number; room_type?: string; started_at: string; paused_at?: string | null; ended_at?: string | null; deposit_amount?: number; carried_over?: boolean; clients?: number; client_name?: string | null; /** opened by a customer order: the cashier still has to pick the controller count (migration 023) */ pending_controllers?: boolean }
 export interface RoomsData { rooms: Room[]; open: RoomSession[]; rates: Rates; shift: Shift | null; past: Shift[]; segs: Segment[]; items: SessionItem[]; /** set when shown from the saved copy because there is no network */ cachedAt?: number }
 const CACHE = 'evo-rooms-cache';
 
@@ -53,3 +53,5 @@ export const patchRoom = (id: number, body: Record<string, unknown>) => api('/re
 export const addRoom = (body: { name: string; code: string | null; room_type: string; sort: number }) => api('/rest/v1/rooms', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ ...body, rate_per_hour: 0 }) });
 /** Manual extra amount on the bill, reason required (migration 026). Needs the add_items permission. */
 export const addCharge = (sessionId: string, amount: number, reason: string) => rpc('add_session_charge', { p_session: sessionId, p_amount: amount, p_reason: reason });
+/** Headcount and optional name on a running room session (migration 028). */
+export const setClients = (sessionId: string, clients: number, name: string | null) => rpc('set_session_clients', { p_session_id: sessionId, p_clients: Math.min(Math.max(clients, 1), 50), p_name: name });

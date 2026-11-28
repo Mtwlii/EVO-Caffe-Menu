@@ -4,7 +4,7 @@ import { timeBreakdown, timeReceiptLines } from '@/features/rooms-sessions/lib/r
 export interface HSale { id: number; at: string; kind: 'takeaway' | 'table' | 'order'; label: string; customer_name?: string | null; total: number; discount_amount?: number; voided_at?: string | null; void_reason?: string | null; sale_items?: { name: string; qty: number; price: number }[] }
 export interface HSeg { id: number; reprices_prior?: boolean; session_id: string; controllers: number; vip?: boolean; started_at: string; ended_at: string | null }
 export interface HItem { session_id: string; name: string; price: number; qty: number; voided_at?: string | null }
-export interface HSession { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; time_amount?: number | null; items_amount?: number | null; discount_amount?: number | null; service_amount?: number | null; deposit_amount?: number | null }
+export interface HSession { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; time_amount?: number | null; items_amount?: number | null; discount_amount?: number | null; service_amount?: number | null; deposit_amount?: number | null; clients?: number | null; client_name?: string | null }
 export type HKind = 'table' | 'room' | 'takeaway' | 'order';
 export interface HRow { kind: HKind; /** table number 1..15 or room id; 0 for takeaway/order */ no: number; key: string; at: string; title: string; summary: string; total: number; voided: boolean; receipt: ReceiptData }
 
@@ -46,7 +46,7 @@ export function sessionReceipt(s: HSession, room: string, typeLabel: string, seg
   if (svc) totals.push(['الخدمة', '+ ' + svc + ' جنيه']);
   totals.push(['الإجمالي', total + ' جنيه', 'total']);
   if (dep) { totals.push(['مدفوع مقدم', '− ' + dep + ' جنيه']); totals.push(total - dep < 0 ? ['مستحق للعميل (استرداد)', Math.abs(total - dep) + ' جنيه', 'total'] : ['الباقي', total - dep + ' جنيه', 'total']); }
-  return { copy: true, place: room + (typeLabel ? ' (' + typeLabel + ')' : ''), meta: [['من', fmt(new Date(s.started_at))], ['إلى', fmt(new Date(s.ended_at || s.started_at))]], lines, totals };
+  return { copy: true, place: room + (typeLabel ? ' (' + typeLabel + ')' : ''), meta: [['من', fmt(new Date(s.started_at))], ['إلى', fmt(new Date(s.ended_at || s.started_at))], ...(s.client_name ? [['العميل', s.client_name] as [string, string]] : []), ...((s.clients || 1) > 1 ? [['عدد العملاء', String(s.clients)] as [string, string]] : [])], lines, totals };
 }
 
 /** Case-insensitive match over title, summary and customer text; empty query matches all. */

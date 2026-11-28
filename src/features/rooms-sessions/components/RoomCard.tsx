@@ -33,6 +33,7 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
   const [ctl, setCtl] = useState(2); const [dep, setDep] = useState(ses?.deposit_amount ? String(ses.deposit_amount) : '');
   const [edit, setEdit] = useState({ name: room.name, code: room.code || '', type });
   const [busy, setBusy] = useState(false);
+  const [cname, setCname] = useState(ses?.client_name || '');
   const [voidFor, setVoidFor] = useState<number | null>(null); const [why, setWhy] = useState('');
   const [bill, setBill] = useState<{ rep: CloseReport; receipt: ReceiptData } | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
@@ -60,7 +61,7 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
       if (rep.service_amount) tt.push(['الخدمة', '+ ' + rep.service_amount + ' جنيه']);
       tt.push(['الإجمالي', rep.total + ' جنيه', 'total']);
       if (rep.deposit) { tt.push(['مدفوع مقدم', '− ' + rep.deposit + ' جنيه']); tt.push(rep.remaining < 0 ? ['مستحق للعميل (استرداد)', Math.abs(rep.remaining) + ' جنيه', 'total'] : ['الباقي', rep.remaining + ' جنيه', 'total']); }
-      setBill({ rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [['من', stamp(startedAt)], ['إلى', stamp(new Date(endAt))], ...(rcSegs.some((g) => g.vip) ? [['النوع', 'VIP'] as [string, string]] : [])], lines, totals: tt } });
+      setBill({ rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [['من', stamp(startedAt)], ['إلى', stamp(new Date(endAt))], ...(ses.client_name ? [['العميل', ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [['عدد العملاء', String(ses.clients)] as [string, string]] : []), ...(rcSegs.some((g) => g.vip) ? [['النوع', 'VIP'] as [string, string]] : [])], lines, totals: tt } });
       reload();
     } catch (e: any) { toast('فشل الإنهاء: ' + e.message, true); }
     setBusy(false);
@@ -98,6 +99,13 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
             <div className="small-note">الكاشير يحدد: فردي ولا زوجي؟ (لحد ما تختار بيتحسب فردي)</div>
             <div className="row">{[2, 4].map((c) => <button key={c} className="btn small" disabled={busy || !can('tier')} onClick={() => run(() => svc.confirmControllers(ses.id, c), 'اتأكد: ' + tierLabel(c), 'فشل التأكيد')}>{tierLabel(c)}</button>)}</div>
           </div>)}
+        <div className="r-add r-clients">
+          <span className="muted">العملاء:</span>
+          <button className="btn small ghost" aria-label="شيل عميل" disabled={busy || !can('start') || (ses.clients || 1) <= 1} onClick={() => run(() => svc.setClients(ses.id, (ses.clients || 1) - 1, cname.trim() || null), '', 'فشل التعديل')}>−</button>
+          <b className="r-cnt">{ses.clients || 1}</b>
+          <button className="btn small ghost" aria-label="ضيف عميل" disabled={busy || !can('start') || (ses.clients || 1) >= 50} onClick={() => run(() => svc.setClients(ses.id, (ses.clients || 1) + 1, cname.trim() || null), '', 'فشل التعديل')}>+</button>
+          <input className="mini-in wide" maxLength={40} placeholder="اسم العميل (اختياري)" aria-label="اسم العميل" value={cname} onChange={(e) => setCname(e.target.value)} onBlur={() => { if ((cname.trim() || null) !== (ses.client_name || null)) run(() => svc.setClients(ses.id, ses.clients || 1, cname.trim() || null), '', 'فشل حفظ الاسم'); }} />
+        </div>
         <div className="r-timer">{fmtDur(ms) + (openSeg ? ' · ' + tierLabel(openSeg.controllers) + (openSeg.vip ? ' · VIP' : '') : ' · ⏸ متوقفة' + (isVip ? ' · VIP' : ''))}</div>
         <div className="r-bill">{'الوقت: ' + Math.round(totals.timeCost) + ' + الأصناف: ' + totals.itemsCost + (totals.discount ? ' − خصم ' + totals.discount : '') + (totals.service ? ' + خدمة ' + totals.service : '') + ' = ' + totals.total + ' جنيه' + (deposit ? ' · مدفوع مقدم ' + deposit + ' · الباقي ' + Math.max(totals.total - deposit, 0) : '')}</div>
         <button className="btn small ghost" {...gate('tier')} disabled={busy || !can('tier') || !openSeg} onClick={() => { const to = openSeg && openSeg.controllers === 2 ? 4 : 2; run(() => svc.switchControllers(ses.id, to), 'اتحولت لـ ' + tierLabel(to), 'فشل التحويل'); }}>{'حوّل لـ ' + tierLabel(openSeg && openSeg.controllers === 2 ? 4 : 2)}</button>

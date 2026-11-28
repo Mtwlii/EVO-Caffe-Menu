@@ -48,3 +48,7 @@ assert.equal(r.temp.find((x) => x.kind === 'cancelled')!.reason, 'العميل �
 r = buildReport(raw, { ...base, scope: 'ps', temp: true }); assert.deepEqual(r.temp.map((x) => x.kind), ['room']);
 assert.deepEqual(staffIn(raw), ['ali@staff.evo.invalid', 'sara@staff.evo.invalid']);
 console.log('shift-report ok');
+// clients counter flows into the PS lines (default 1)
+{ const d2 = { ...raw, rooms: [{ ...raw.rooms[0], clients: 3, client_name: 'أحمد' }, raw.rooms[1]] };
+  const rr = buildReport(d2, { ...base, basis: 'open', to: pickTime(D, 11, 0, 'PM') });
+  assert.deepEqual(rr.roomLines.map((x) => [x.id, x.clients, x.customer]), [['a', 3, 'أحمد'], ['b', 1, '']]); }
