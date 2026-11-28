@@ -14,17 +14,18 @@ import { OpsTab } from '@/features/attendance-expenses';
 import { ReportsTab } from '@/features/reports';
 import { VenueTab } from '@/features/venue-admin';
 import { HistoryTab } from '@/features/receipt-history';
+import { ShiftReportTab } from '@/features/shift-report';
 import { BusyBadge, BusyProvider } from '@/features/busy-status';
 import { OfflineBanner } from '@/features/offline-queue';
 import { StaffTab } from '@/features/staff';
 import { isConfigured } from '@/shared/lib/supabase';
 import { useToast } from '@/shared/ui/useToast';
 
-type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'history' | 'venue' | 'staff' | 'settings' | 'account';
+type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'history' | 'shiftrep' | 'venue' | 'staff' | 'settings' | 'account';
 const TABS: { id: TabId; label: string; admin?: boolean; soon?: string }[] = [
   { id: 'menu', label: 'المنيو', admin: true }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'tables', label: 'الترابيزات' }, { id: 'orders', label: 'الطلبات' },
   { id: 'sale', label: 'بيع سريع' }, { id: 'ops', label: 'الحضور والمالية' }, { id: 'stock', label: 'المخزون' },
-  { id: 'dash', label: 'التقارير', admin: true }, { id: 'history', label: 'سجل الإيصالات', admin: true }, { id: 'venue', label: 'الغرف والترابيزات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
+  { id: 'dash', label: 'التقارير', admin: true }, { id: 'history', label: 'سجل الإيصالات', admin: true }, { id: 'shiftrep', label: 'تقرير الوردية' }, { id: 'venue', label: 'الغرف والترابيزات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
 ];
 
 export function AdminShell() {
@@ -69,6 +70,7 @@ export function AdminShell() {
             {tab === 'ops' && <OpsTab />}
             {tab === 'dash' && <ReportsTab />}
             {tab === 'history' && <HistoryTab />}
+            {tab === 'shiftrep' && <ShiftReportTab />}
             {tab === 'venue' && <VenueTab />}
             {tab === 'rooms' && <RoomsTab />}
             {tab === 'tables' && <TablesTab />}

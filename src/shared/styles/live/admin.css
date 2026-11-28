@@ -221,3 +221,19 @@ textarea{font-family:inherit;font-size:14px;padding:10px 12px;border-radius:var(
 .picker-ok{padding:8px 10px;border-radius:var(--a-r-s);background:var(--a-cyan);color:#04141a;font-weight:800;font-size:13px}
 .wa-box{margin:10px 0;padding:10px;border:1px dashed var(--a-line);border-radius:var(--a-r-s)}
 .wa-box .name{font-weight:800;margin-bottom:6px}
+
+/* shift report (M13) */
+.rep-form .rep-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}.rep-form .rep-row>b{min-width:130px}
+.rep-seg,.rep-pt{display:flex;flex-wrap:wrap;gap:6px}
+.rep-meta{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;opacity:.85;margin-bottom:8px}
+.rep-t{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:13px}.rep-t th,.rep-t td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:start}
+.rep-void{opacity:.55;text-decoration:line-through}.rep-actions{margin-bottom:8px}
+@media print{
+  body.print-report>*:not(main){display:none!important}
+  body.print-report .adm-head,body.print-report .tabs,body.print-report .rep-form,body.print-report .rep-actions,body.print-report .offline-banner{display:none!important}
+  body.print-report,body.print-report main,body.print-report .rep-print{background:#fff!important;color:#000!important}
+  body.print-report .rep-print{display:block;padding:8mm;font-size:12px}
+  body.print-report .rep-t th,body.print-report .rep-t td{border-bottom:1px solid #999;color:#000}
+  body.print-report .dash-card{background:#fff;border:1px solid #000;color:#000}
+}
+.rep-seg .btn{width:auto;flex:0 0 auto;min-width:0;padding:8px 14px}
