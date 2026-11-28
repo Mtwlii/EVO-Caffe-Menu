@@ -74,7 +74,7 @@
 .f-card .item-price { font-size: 22px; margin-top: 6px; }
 .photo-banner { width: 100%; aspect-ratio: 16/7; object-fit: cover; border-radius: var(--radius); margin-bottom: 1rem; }
 .is-hidden { display: none !important; }
-body.searching #all, body.searching .featured { display: none !important; }
+body.searching .featured { display: none !important; }
 body.searching .section { display: block; padding-top: .8rem; }
 body.searching .sec-header { margin-bottom: .4rem; }
 .sec-title-en { font-size: 24px; }

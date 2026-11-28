@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 import { useState } from 'react';
 import type { AppConfig } from '@/features/settings';
 import type { ReceiptData } from '../types';
@@ -54,13 +55,22 @@ function WhatsAppBill({ data, cfg }: { data: ReceiptData; cfg: AppConfig }) {
 }
 
 export function ReceiptModal({ data, cfg, onClose }: { data: ReceiptData; cfg: AppConfig; onClose: () => void }) {
-  const print = () => { document.body.classList.add('print-receipt'); window.print(); document.body.classList.remove('print-receipt'); };
-  return (
+  // Printing hides every direct child of <body> except the overlay, so the overlay must BE a direct child of <body> (portal), not nested inside the app tree.
+  // The print class is removed on afterprint (window.print() can return before the page is rendered on phones/tablets), with a timer as a fallback.
+  const print = () => {
+    const b = document.body; b.classList.add('print-receipt');
+    const off = () => { b.classList.remove('print-receipt'); window.removeEventListener('afterprint', off); };
+    window.addEventListener('afterprint', off); window.setTimeout(off, 60000);
+    window.print();
+  };
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <div className="bill-ov"><div className="bill-box receipt-box">
       <ReceiptPaper data={data} cfg={cfg} />
       {cfg.receipt.wa_on !== false && <WhatsAppBill data={data} cfg={cfg} />}
       <button className="btn" onClick={print}>{T('اطبع الإيصال')}</button>
       <button className="btn ghost" onClick={onClose}>{T('تم')}</button>
-    </div></div>
+    </div></div>,
+    document.body,
   );
 }

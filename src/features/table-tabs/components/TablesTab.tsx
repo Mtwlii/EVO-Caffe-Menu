@@ -107,7 +107,9 @@ export function TablesTab() {
   return (
     <div>
       <p className="muted">{T('الطلبات بتتجمّع على الترابيزة، ولما العميل يمشي اقفلها فتتسجل في المبيعات. الطلب الجاي من المنيو على ترابيزة معيّنة بيفتحها لوحده.')}</p>
+      <div className="cards-grid">
       {dt.active.map((n) => { const t = tabs.find((x) => x.table_no === n); return <TableCard key={n + ':' + (t?.id || '')} n={n} tab={t} items={t ? items.filter((i) => i.tab_id === t.id) : []} reload={load} onBill={setBill} />; })}
+      </div>
       {bill && <ReceiptModal data={bill} cfg={cfg} onClose={() => setBill(null)} />}
     </div>
   );
