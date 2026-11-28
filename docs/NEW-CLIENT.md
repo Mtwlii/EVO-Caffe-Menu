@@ -12,9 +12,9 @@ One Supabase project + one deployment per client (see the multi-tenant discussio
 
 ## 2. Supabase (about 15 min)
 1. New project. Authentication > Providers: **turn signups OFF**. Keep the default rate limits.
-2. Authentication > Users > add the owner (the same email as `adminEmail`) with a password.
+2. Authentication > Users > add the owner (the same email as `adminEmail`) with a password. The user must be created AND confirmed: tick "Auto Confirm User" when adding, or confirm the user in the dashboard. An unconfirmed user cannot log in (the login returns `email_not_confirmed`).
 3. SQL editor: run `supabase/migrations/001 ... 036` one by one in order, stop at the first error. (Never run `supabase/seed/evo_*.sql` for a client.)
-4. SQL editor: run `out/<client>/setup.sql` (makes the owner admin, writes settings, replaces the generic default rooms and rates, loads the menu if the file has one). Safe to re-run: rooms/rates/menu are written only while there are no sessions / no menu.
+4. SQL editor: run `out/<client>/setup.sql` (it calls `bootstrap_admin(adminEmail)` which inserts the owner into the staff table as admin; you do not add the staff row by hand, and if you run `bootstrap_admin` yourself first the setup.sql call is a harmless re-run; writes settings, replaces the generic default rooms and rates, loads the menu if the file has one). Safe to re-run: rooms/rates/menu are written only while there are no sessions / no menu.
 
 ## 3. Deploy (about 20 min)
 1. Fill `out/<client>/env.example`: the Supabase URL and anon key (Settings > API), the bot token and chat id if used. Set those as env vars on the host. Never commit them.
