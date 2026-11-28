@@ -16,7 +16,7 @@ function Adj({ label, kind, val, setKind, setVal }: { label: string; kind: AdjKi
   </>);
 }
 
-export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room; ses?: RoomSession; segs: Segment[]; items: SessionItem[]; rates: Rates; reload: () => void }) {
+export function RoomCard({ room, ses, today = 0, segs, items, rates, reload }: { room: Room; ses?: RoomSession; today?: number; segs: Segment[]; items: SessionItem[]; rates: Rates; reload: () => void }) {
   const { can, typeIds, typeLabel, tierLabel, toast, cfg } = useAdmin();
   const type = room.room_type || typeIds[0];
   const sSegs = useMemo(() => (ses ? segs.filter((g) => g.session_id === ses.id) : []), [segs, ses]);
@@ -34,6 +34,7 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
   const [edit, setEdit] = useState({ name: room.name, code: room.code || '', type });
   const [busy, setBusy] = useState(false);
   const [cname, setCname] = useState(ses?.client_name || '');
+  const [cancelWhy, setCancelWhy] = useState<string | null>(null);
   const [voidFor, setVoidFor] = useState<number | null>(null); const [why, setWhy] = useState('');
   const [bill, setBill] = useState<{ rep: CloseReport; receipt: ReceiptData } | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
@@ -78,6 +79,7 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
     <div className={'room' + (isVip ? ' is-vip' : '')}>
       <div className="r-top">
         <span className="r-name">{room.name + ' (' + typeLabel(type) + ')' + (isVip ? ' ⭐ VIP' : '')}</span>
+        <span className="r-today" title="جلسات اتفتحت النهارده">{'عداد النهارده: ' + today}</span>
         <span className={'r-state ' + (ses ? (ses.paused_at ? 'paused' : 'busy') : 'free')}>{ses ? (ses.paused_at ? 'متوقفة' : 'مشغولة') : 'فاضية'}</span>
       </div>
       <label className="chk r-vipchk" title={!can('vip') ? 'الأدمن قفل الصلاحية دي' : ses?.paused_at ? 'كمّل الجلسة الأول' : undefined}>
@@ -107,7 +109,14 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
           <input className="mini-in wide" maxLength={40} placeholder="اسم العميل (اختياري)" aria-label="اسم العميل" value={cname} onChange={(e) => setCname(e.target.value)} onBlur={() => { if ((cname.trim() || null) !== (ses.client_name || null)) run(() => svc.setClients(ses.id, ses.clients || 1, cname.trim() || null), '', 'فشل حفظ الاسم'); }} />
         </div>
         <div className="r-timer">{fmtDur(ms) + (openSeg ? ' · ' + tierLabel(openSeg.controllers) + (openSeg.vip ? ' · VIP' : '') : ' · ⏸ متوقفة' + (isVip ? ' · VIP' : ''))}</div>
-        <div className="r-bill">{'الوقت: ' + Math.round(totals.timeCost) + ' + الأصناف: ' + totals.itemsCost + (totals.discount ? ' − خصم ' + totals.discount : '') + (totals.service ? ' + خدمة ' + totals.service : '') + ' = ' + totals.total + ' جنيه' + (deposit ? ' · مدفوع مقدم ' + deposit + ' · الباقي ' + Math.max(totals.total - deposit, 0) : '')}</div>
+        <div className="r-paybox" aria-label="الحساب">
+          <div><small>حساب الجهاز</small><b>{Math.round(totals.timeCost)}</b></div>
+          <div><small>حساب الأصناف</small><b>{totals.itemsCost}</b></div>
+          {totals.discount ? <div><small>خصم</small><b>{'−' + totals.discount}</b></div> : null}
+          {totals.service ? <div><small>خدمة</small><b>{'+' + totals.service}</b></div> : null}
+          <div className="tot"><small>الإجمالي</small><b>{totals.total}</b></div>
+        </div>
+        <div className="r-bill muted">{'الوقت: ' + Math.round(totals.timeCost) + ' + الأصناف: ' + totals.itemsCost + (totals.discount ? ' − خصم ' + totals.discount : '') + (totals.service ? ' + خدمة ' + totals.service : '') + ' = ' + totals.total + ' جنيه' + (deposit ? ' · مدفوع مقدم ' + deposit + ' · الباقي ' + Math.max(totals.total - deposit, 0) : '')}</div>
         <button className="btn small ghost" {...gate('tier')} disabled={busy || !can('tier') || !openSeg} onClick={() => { const to = openSeg && openSeg.controllers === 2 ? 4 : 2; run(() => svc.switchControllers(ses.id, to), 'اتحولت لـ ' + tierLabel(to), 'فشل التحويل'); }}>{'حوّل لـ ' + tierLabel(openSeg && openSeg.controllers === 2 ? 4 : 2)}</button>
         <button className="btn small ghost" {...gate('pause')} onClick={() => run(() => svc.pauseResume(ses.id, !!ses.paused_at), ses.paused_at ? 'الجلسة كملت' : 'الجلسة متوقفة، الوقت مش بيتحسب', 'فشل')}>{ses.paused_at ? 'كمّل الجلسة ▶' : 'إيقاف مؤقت ⏸'}</button>
         <div className="r-add">
@@ -138,6 +147,12 @@ export function RoomCard({ room, ses, segs, items, rates, reload }: { room: Room
 
         <div className="r-adj"><Adj label="خصم" kind={dk} val={dv} setKind={setDk} setVal={setDv} /><Adj label="خدمة" kind={sk} val={sv} setKind={setSk} setVal={setSv} /></div>
         <button className="btn" {...gate('close')} onClick={closeNow}>إنهاء وتحصيل</button>
+        {cancelWhy === null ? <button className="btn small ghost danger" disabled={busy || !can('close')} onClick={() => setCancelWhy('')}>إلغاء الجلسة بدون دفع</button> : (
+          <div className="r-add">
+            <input className="mini-in wide" maxLength={120} placeholder="سبب الإلغاء (مطلوب)" aria-label="سبب إلغاء الجلسة" value={cancelWhy} onChange={(e) => setCancelWhy(e.target.value)} />
+            <button className="btn small ghost danger" disabled={busy} onClick={() => { const r = cancelWhy.trim(); if (r.length < 2) return toast('اكتب سبب الإلغاء', true); if (!confirm('إلغاء جلسة ' + room.name + ' بدون دفع؟')) return; run(() => svc.cancelSession(ses.id, r), 'الجلسة اتلغت بدون دفع', 'فشل الإلغاء').then(() => setCancelWhy(null)); }}>تأكيد الإلغاء</button>
+            <button className="btn small ghost" onClick={() => setCancelWhy(null)}>رجوع</button>
+          </div>)}
       </>) : (<>
         <div className="r-start">
           <select className="mini-s r-ctl" aria-label="فردي / زوجي" value={ctl} onChange={(e) => setCtl(Number(e.target.value))}>{[2, 4].map((c) => <option key={c} value={c}>{tierLabel(c)}</option>)}</select>

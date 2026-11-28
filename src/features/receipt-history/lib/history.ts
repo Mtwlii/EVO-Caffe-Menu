@@ -4,7 +4,7 @@ import { timeBreakdown, timeReceiptLines } from '@/features/rooms-sessions/lib/r
 export interface HSale { id: number; at: string; kind: 'takeaway' | 'table' | 'order'; label: string; customer_name?: string | null; total: number; discount_amount?: number; voided_at?: string | null; void_reason?: string | null; sale_items?: { name: string; qty: number; price: number }[] }
 export interface HSeg { id: number; reprices_prior?: boolean; session_id: string; controllers: number; vip?: boolean; started_at: string; ended_at: string | null }
 export interface HItem { session_id: string; name: string; price: number; qty: number; voided_at?: string | null }
-export interface HSession { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; time_amount?: number | null; items_amount?: number | null; discount_amount?: number | null; service_amount?: number | null; deposit_amount?: number | null; clients?: number | null; client_name?: string | null }
+export interface HSession { id: string; room_id: number; room_type?: string | null; started_at: string; ended_at: string | null; amount: number | null; time_amount?: number | null; items_amount?: number | null; discount_amount?: number | null; service_amount?: number | null; deposit_amount?: number | null; clients?: number | null; client_name?: string | null; cancelled?: boolean; cancel_reason?: string | null }
 export type HKind = 'table' | 'room' | 'takeaway' | 'order';
 export interface HRow { kind: HKind; /** table number 1..15 or room id; 0 for takeaway/order */ no: number; key: string; at: string; title: string; summary: string; total: number; voided: boolean; receipt: ReceiptData }
 

@@ -37,7 +37,7 @@ export function HistoryTab() {
     data.sessions.forEach((s) => {
       const room = data.rooms[s.room_id] || 'غرفة ' + s.room_id;
       const segs = data.segs.filter((g) => g.session_id === s.id), items = data.items.filter((g) => g.session_id === s.id);
-      out.push({ kind: 'room', no: s.room_id, key: 'r' + s.id, at: s.ended_at || s.started_at, title: room, summary: items.filter((x) => !x.voided_at).map((x) => x.qty + '×' + x.name).join('، '), total: s.amount || 0, voided: false, receipt: sessionReceipt(s, room, s.room_type ? typeLabel(s.room_type) : '', segs, items, tierLabel, stamp, data.rates) });
+      out.push({ kind: 'room', no: s.room_id, key: 'r' + s.id, at: s.ended_at || s.started_at, title: room, summary: (s.cancelled ? 'اتلغت بدون دفع: ' + (s.cancel_reason || '') + ' · ' : '') + items.filter((x) => !x.voided_at).map((x) => x.qty + '×' + x.name).join('، '), total: s.amount || 0, voided: !!s.cancelled, receipt: sessionReceipt(s, room, s.room_type ? typeLabel(s.room_type) : '', segs, items, tierLabel, stamp, data.rates) });
     });
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
   }, [data, typeLabel, tierLabel]);

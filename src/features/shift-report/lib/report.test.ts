@@ -52,3 +52,8 @@ console.log('shift-report ok');
 { const d2 = { ...raw, rooms: [{ ...raw.rooms[0], clients: 3, client_name: 'أحمد' }, raw.rooms[1]] };
   const rr = buildReport(d2, { ...base, basis: 'open', to: pickTime(D, 11, 0, 'PM') });
   assert.deepEqual(rr.roomLines.map((x) => [x.id, x.clients, x.customer]), [['a', 3, 'أحمد'], ['b', 1, '']]); }
+// cancelled room sessions never count as bills; they show in the unsettled section
+{ const d3 = { ...raw, rooms: [...raw.rooms, { id: 'x', room_id: 2, room_type: 'ps4', started_at: at(11), ended_at: at(11, 30), amount: 0, closed_by: 'sara@staff.evo.invalid', cancelled: true, cancel_reason: 'غلط' }] };
+  const r1 = buildReport(d3, { ...base, temp: true });
+  assert.equal(r1.roomLines.length, 2); assert.equal(r1.totals.rooms, 90);
+  assert.deepEqual(r1.temp.map((x) => [x.kind, x.reason]), [['cancelled', 'غلط'], ['room', '']]); }
