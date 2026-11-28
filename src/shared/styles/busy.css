@@ -9,3 +9,4 @@
 .tbl-btn.is-busy::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4d57;margin-inline-start:6px}
 .tbl-btn.is-free::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fbf71;margin-inline-start:6px}
 .shift-blocked{background:#3a1114;color:#ffb3b8;border:1px solid #ff4d57;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:700}
+.shift-hint{background:#3a3211;color:#ffe9a3;border:1px solid #d9b441;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:600}

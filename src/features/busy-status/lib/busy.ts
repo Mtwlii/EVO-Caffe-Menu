@@ -18,6 +18,13 @@ export function blockMessage(b: Busy): string {
   if (x.rooms.length) parts.push('غرف: ' + x.rooms.map((r) => r.name).join('، '));
   return parts.length ? 'مينفعش تقفل الوردية، لسه مفتوح: ' + parts.join(' · ') + '. اقفل أو الغي (بسبب) كل حساب الأول.' : '';
 }
+/** Neutral standing hint shown while accounts are open (not an error): the red refusal is only for when close shift is pressed. */
+export function hintMessage(b: Busy): string {
+  const x = blockers(b); const parts: string[] = [];
+  if (x.tables.length) parts.push('ترابيزات: ' + x.tables.join('، '));
+  if (x.rooms.length) parts.push('غرف: ' + x.rooms.map((r) => r.name).join('، '));
+  return parts.length ? 'فيه حسابات مفتوحة: ' + parts.join(' · ') + '. لازم تتقفل أو تتلغي (بسبب) قبل قفل الوردية.' : '';
+}
 /** Turns the server error from close_shift into the same Arabic message. */
 export function serverBlockMessage(err: string): string {
   const m = /tables \[([^\]]*)\] rooms \[([^\]]*)\]/.exec(err || '');

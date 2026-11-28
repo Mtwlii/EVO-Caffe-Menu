@@ -14,3 +14,8 @@ assert.equal(blockMessage({ tables: [], rooms: [] }), '');
 assert.match(serverBlockMessage('close or cancel open accounts first: tables [3,5] rooms [غرفة 1]'), /ترابيزات: 3، 5 · غرف: غرفة 1/);
 assert.equal(serverBlockMessage('other error'), '');
 console.log('busy ok');
+import { hintMessage as _hint } from './busy';
+import assert2 from 'node:assert/strict';
+assert2.equal(_hint({ tables: [], rooms: [] }), '');
+assert2.ok(_hint({ tables: [], rooms: [{ id: 10, name: 'غرفة 10', carried: false }] }).startsWith('فيه حسابات مفتوحة: غرف: غرفة 10'));
+assert2.equal(_hint({ tables: [], rooms: [{ id: 1, name: 'غرفة 1', carried: true }] }), '');
