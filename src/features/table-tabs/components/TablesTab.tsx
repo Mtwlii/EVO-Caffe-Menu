@@ -7,8 +7,8 @@ import { useDiningTables } from '@/features/tables';
 import { tabDiscount, tabTotal, type DiscKind } from '../lib/tab';
 import { addTabCharge, addTabItem, cancelTab, closeTab, loadTables, openTab, voidTabItem } from '../services/tabs';
 import type { TabItem, TableTab } from '../types';
-import { currency } from '@/shared/lib/format';
-import { T } from '@/shared/i18n';
+import { currency, currencyV } from '@/shared/lib/format';
+import { T, TV } from '@/shared/i18n';
 
 function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTab; items: TabItem[]; reload: () => void; onBill: (r: ReceiptData) => void }) {
   const { toast, can } = useAdmin();
@@ -30,10 +30,10 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
     setBusy(true);
     try {
       const r = await closeTab(tab.id, dk || null, parseInt(dv, 10) || 0, '');
-      const tt: ReceiptData['totals'] = r.discount ? [[T('المجموع'), r.total + r.discount + ' ' + currency()], [T('الخصم'), '− ' + r.discount + ' ' + currency()]] : [];
-      tt.push([T('الإجمالي'), r.total + ' ' + currency(), 'total']);
+      const tt: ReceiptData['totals'] = r.discount ? [[TV('المجموع'), r.total + r.discount + ' ' + currencyV()], [TV('الخصم'), '− ' + r.discount + ' ' + currencyV()]] : [];
+      tt.push([TV('الإجمالي'), r.total + ' ' + currencyV(), 'total']);
       onBill({ place: T('ترابيزة ') + tab.table_no, customerName: tab.customer_name || undefined,
-        meta: [[T('من'), stamp(new Date(tab.opened_at))], [T('إلى'), stamp(new Date(r.at))]],
+        meta: [[TV('من'), stamp(new Date(tab.opened_at))], [TV('إلى'), stamp(new Date(r.at))]],
         lines: items.filter((i) => !i.voided_at).map((i) => [itemLabel(i.qty, i.name), i.qty * i.price + ' ' + currency()] as [string, string]),
         totals: tt });
       toast(T('ترابيزة ') + tab.table_no + T(' اتقفلت واتسجلت في المبيعات'));

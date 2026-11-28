@@ -6,7 +6,7 @@ import { ShiftReportModal, type ShiftReport } from '@/features/shifts';
 import { countBy, pick, saleReceipt, sessionReceipt, type HKind, type HRow } from '../lib/history';
 import { loadHistory, type HistoryData } from '../services/history';
 import { currency } from '@/shared/lib/format';
-import { T } from '@/shared/i18n';
+import { T, TV } from '@/shared/i18n';
 
 const ymd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const ago = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
@@ -16,7 +16,7 @@ type Pick = HKind | 'shift' | null;
 
 /** Read-only receipt history as a guided choice: day, then type (table / room / takeaway / app order / shift), then the number, then the receipts to reprint (marked as a copy). Nothing here writes. */
 export function HistoryTab() {
-  const { cfg, toast, typeLabel, tierLabel } = useAdmin();
+  const { cfg, toast, typeLabel, tierLabel, tierLabelV } = useAdmin();
   const [day, setDay] = useState(ago(0));
   const [h1, setH1] = useState('00:00'); const [h2, setH2] = useState('23:00');
   const [data, setData] = useState<HistoryData | null>(null); const [busy, setBusy] = useState(false);
@@ -39,10 +39,10 @@ export function HistoryTab() {
     data.sessions.forEach((s) => {
       const room = data.rooms[s.room_id] || T('غرفة ') + s.room_id;
       const segs = data.segs.filter((g) => g.session_id === s.id), items = data.items.filter((g) => g.session_id === s.id);
-      out.push({ kind: 'room', no: s.room_id, key: 'r' + s.id, at: s.ended_at || s.started_at, title: room, summary: (s.cancelled ? T('اتلغت بدون دفع: ') + (s.cancel_reason || '') + ' · ' : '') + items.filter((x) => !x.voided_at).map((x) => x.qty + '×' + x.name).join(T('، ')), total: s.amount || 0, voided: !!s.cancelled, receipt: sessionReceipt(s, room, s.room_type ? typeLabel(s.room_type) : '', segs, items, tierLabel, stamp, data.rates, (g) => (g.room_id != null ? data.rooms[g.room_id] || T('غرفة ') + g.room_id : room) + ' (' + typeLabel(g.room_type || s.room_type || '') + ')') });
+      out.push({ kind: 'room', no: s.room_id, key: 'r' + s.id, at: s.ended_at || s.started_at, title: room, summary: (s.cancelled ? T('اتلغت بدون دفع: ') + (s.cancel_reason || '') + ' · ' : '') + items.filter((x) => !x.voided_at).map((x) => x.qty + '×' + x.name).join(T('، ')), total: s.amount || 0, voided: !!s.cancelled, receipt: sessionReceipt(s, room, s.room_type ? typeLabel(s.room_type) : '', segs, items, tierLabelV, stamp, data.rates, (g) => (g.room_id != null ? data.rooms[g.room_id] || TV('غرفة ') + g.room_id : room) + ' (' + typeLabel(g.room_type || s.room_type || '') + ')') });
     });
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
-  }, [data, typeLabel, tierLabel]);
+  }, [data, typeLabel, tierLabelV]);
   // current + archived tables, plus any number that only appears on old receipts
   const tableList = useMemo(() => { const m = new Map<number, boolean>(); (data?.tables || []).forEach((t) => m.set(t.no, t.active)); rows.forEach((r) => { if (r.kind === 'table' && r.no && !m.has(r.no)) m.set(r.no, false); }); return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([no, active]) => ({ no, active })); }, [data, rows]);
   const shifts = (data?.shifts || []).filter((x) => x.report);

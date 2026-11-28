@@ -48,3 +48,6 @@ export const T = (s: string, ...a: (string | number)[]): string => translate(get
 export const TV = (s: string, ...a: (string | number)[]): string => translate(VENUE, s, ...a);
 /** Display of venue-typed data that may equal a known default (shift or tier names). Anything else is shown exactly as stored. */
 export const D = (s: string): string => (getLang() === 'en' && EN_DATA[s]) || s;
+
+/** Same as D() but for the venue language: receipts, bills and reports never follow the device language. */
+export const DV = (s: string): string => (getVenueLang() === 'en' && EN_DATA[s]) || s;
