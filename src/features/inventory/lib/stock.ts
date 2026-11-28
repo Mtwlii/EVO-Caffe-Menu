@@ -1,4 +1,5 @@
 import { toAscii } from '@/features/menu-editor/lib/prices';
+import { T } from '@/shared/i18n';
 
 /** Parses "٣٫٥", "3,5" or "3.5" to a number; NaN when not numeric. */
 export const num = (v: string): number => { const n = Number(toAscii(String(v)).replace(/[٫,]/g, '.').trim()); return v.trim() !== '' && isFinite(n) ? n : NaN; };
@@ -11,7 +12,7 @@ export interface RecipeLine { menu_item_id: number; size_idx: number | null; ite
 /** Cost of one recipe group = sum(qty x unit cost of each stock item). */
 export const recipeCost = (lines: { item_id: number; qty: number }[], items: StockItem[]) =>
   Math.round(lines.reduce((a, l) => a + Number(l.qty) * Number(items.find((i) => i.id === l.item_id)?.cost || 0), 0) * 100) / 100;
-export const MOVE_KIND: Record<string, string> = { in: 'وارد', out: 'صادر', waste: 'هالك', sale: 'بيع', void_restore: 'استرجاع (إلغاء)', count: 'تسوية جرد', adjust: 'تعديل' };
+export const MOVE_KIND: Record<string, string> = { in: T('وارد'), out: T('صادر'), waste: T('هالك'), sale: T('بيع'), void_restore: T('استرجاع (إلغاء)'), count: T('تسوية جرد'), adjust: T('تعديل') };
 
 /** One pasted bulk line: name, qty, unit?, min?, cost?. Empty strings mean "leave what is there". */
 export interface BulkLine { name: string; qty: number; unit: string; min: string; cost: string }

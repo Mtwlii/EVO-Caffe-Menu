@@ -21,12 +21,14 @@ import { OfflineBanner } from '@/features/offline-queue';
 import { StaffTab } from '@/features/staff';
 import { isConfigured } from '@/shared/lib/supabase';
 import { useToast } from '@/shared/ui/useToast';
+import { T, dirOf, getLang, setVenueLang } from '@/shared/i18n';
+import { LangSwitch } from '@/shared/i18n/LangSwitch';
 
 type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' | 'dash' | 'history' | 'shiftrep' | 'venue' | 'staff' | 'settings' | 'account';
 const TABS: { id: TabId; label: string; admin?: boolean; perm?: string; soon?: string }[] = [
-  { id: 'menu', label: 'المنيو', perm: 'menu_edit' }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'tables', label: 'الترابيزات' }, { id: 'orders', label: 'الطلبات' },
-  { id: 'sale', label: 'بيع سريع' }, { id: 'ops', label: 'الحضور والمالية' }, { id: 'stock', label: 'المخزون' },
-  { id: 'dash', label: 'التقارير', perm: 'reports_view' }, { id: 'history', label: 'سجل الإيصالات', perm: 'reprint' }, { id: 'shiftrep', label: 'تقرير الوردية' }, { id: 'venue', label: 'الغرف والترابيزات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
+  { id: 'menu', label: T('المنيو'), perm: 'menu_edit' }, { id: 'rooms', label: T('غرف البلايستيشن') }, { id: 'tables', label: T('الترابيزات') }, { id: 'orders', label: T('الطلبات') },
+  { id: 'sale', label: T('بيع سريع') }, { id: 'ops', label: T('الحضور والمالية') }, { id: 'stock', label: T('المخزون') },
+  { id: 'dash', label: T('التقارير'), perm: 'reports_view' }, { id: 'history', label: T('سجل الإيصالات'), perm: 'reprint' }, { id: 'shiftrep', label: T('تقرير الوردية') }, { id: 'venue', label: T('الغرف والترابيزات'), admin: true }, { id: 'staff', label: T('الموظفين'), admin: true }, { id: 'settings', label: T('الإعدادات'), admin: true }, { id: 'account', label: T('حسابي') },
 ];
 
 export function AdminShell() {
@@ -37,13 +39,13 @@ export function AdminShell() {
   const [rev, setRev] = useState(0);
   const [cfg, setCfgRaw] = useState<AppConfig>(mergeConfig(null));
   /** every config change also sets the shared currency word and display locale, so all screens and receipts follow it at once */
-  const setCfg = useCallback((c: AppConfig) => { setCurrency(c.currency); setLocale(c.locale); if (typeof document !== 'undefined') { document.documentElement.dir = c.dir; document.documentElement.lang = c.locale.split('-')[0]; } setCfgRaw(c); }, []);
+  const setCfg = useCallback((c: AppConfig) => { setCurrency(c.currency); setLocale(c.locale); if (typeof document !== 'undefined') { document.documentElement.dir = dirOf(getLang()); document.documentElement.lang = getLang(); } if (setVenueLang(c.lang) && typeof window !== 'undefined') window.location.reload(); setCfgRaw(c); }, []);
 
   const boot = useCallback(async () => {
     if (!hasSession()) return setView('login');
     try {
       const r = await fetchRole(); setCfg(await loadConfig()); setRole(r); setTab(r === 'admin' ? 'staff' : 'rooms'); setView('app');
-    } catch (e: any) { if (e?.offline) toast('مفيش اتصال', true); else signOut(); setView('login'); }
+    } catch (e: any) { if (e?.offline) toast(T('مفيش اتصال'), true); else signOut(); setView('login'); }
   }, [toast, setCfg]);
   useEffect(() => { boot(); }, [boot]);
   useEffect(() => { applyTheme(cfg.theme as any, 'admin'); document.title = cfg.brand.name + ' Admin'; }, [cfg]);
@@ -59,9 +61,9 @@ export function AdminShell() {
   const cur = TABS.find((t) => t.id === tab)!;
   return (
     <BusyProvider tab={tab} enabled={view === 'app'}>
-      <header className="adm-head"><div className="adm-brand"><h1>{cfg.brand.name} <small>ADMIN{process.env.NEXT_PUBLIC_TRIAL === '1' ? ' (نسخة تجريبية)' : ''}</small></h1></div>{view === 'app' && <BusyBadge />}{view === 'app' && <button className="btn ghost" onClick={out}>خروج</button>}</header>
+      <header className="adm-head"><div className="adm-brand"><h1>{cfg.brand.name} <small>ADMIN{process.env.NEXT_PUBLIC_TRIAL === '1' ? T(' (نسخة تجريبية)') : ''}</small></h1></div><LangSwitch />{view === 'app' && <BusyBadge />}{view === 'app' && <button className="btn ghost" onClick={out}>{T('خروج')}</button>}</header>
       <main>
-        {!isConfigured() && <section className="card"><h2>الإعداد ناقص</h2><p>NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY مش متظبطين (شوف .env.example).</p></section>}
+        {!isConfigured() && <section className="card"><h2>{T('الإعداد ناقص')}</h2><p>{T('NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY مش متظبطين (شوف .env.example).')}</p></section>}
         {isConfigured() && view === 'login' && <LoginForm onDone={boot} />}
         {isConfigured() && view === 'app' && ctx && (
           <AdminContext.Provider value={ctx}>
@@ -82,7 +84,7 @@ export function AdminShell() {
             {tab === 'staff' && <StaffTab toast={toast} />}
             {tab === 'settings' && <SettingsTab toast={toast} onSaved={setCfg} />}
             {tab === 'account' && <AccountTab toast={toast} />}
-            {cur.soon && <div className="room"><div className="r-title">{cur.label}</div><p className="muted">القسم ده لسه بيتبني في المرحلة {cur.soon} من الخطة.</p></div>}
+            {cur.soon && <div className="room"><div className="r-title">{cur.label}</div><p className="muted">{T('القسم ده لسه بيتبني في المرحلة')} {cur.soon}  {T('من الخطة.')}</p></div>}
           </section>
           </AdminContext.Provider>
         )}

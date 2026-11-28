@@ -2,6 +2,7 @@ import { api, rpc } from '@/shared/lib/supabase';
 import type { Shift } from '@/features/shifts';
 import { callOrQueue } from '@/features/offline-queue';
 import { rkey, type Rates, type Segment, type SessionItem } from '../lib/billing';
+import { T } from '@/shared/i18n';
 
 export interface Room { id: number; name: string; code?: string | null; room_type?: string; vip?: boolean; sort?: number; active?: boolean }
 export interface RoomSession { id: string; room_id: number; room_type?: string; started_at: string; paused_at?: string | null; ended_at?: string | null; deposit_amount?: number; carried_over?: boolean; carried_from_shift?: number | null; carry_count?: number; clients?: number; client_name?: string | null; /** opened by a customer order: the cashier still has to pick the controller count (migration 023) */ pending_controllers?: boolean }
@@ -45,11 +46,11 @@ export const setDeposit = (sessionId: string, amount: number) => rpc('set_sessio
 export const carryOver = (sessionId: string) => rpc('carry_over_session', { p_session_id: sessionId });
 export const setSessionVip = (sessionId: string, vip: boolean) => rpc('set_session_vip', { p_session_id: sessionId, p_vip: vip });
 export const setRoomVip = (roomId: number, vip: boolean) => rpc('set_room_vip', { p_room_id: roomId, p_vip: vip });
-export const addItem = (sessionId: string, name: string, price: number, qty: number) => callOrQueue('add_session_item', { p_op: uid(), p_session: sessionId, p_name: name, p_price: price, p_qty: Math.min(Math.max(qty, 1), 100) }, 'إضافة ' + name);
-export const voidItem = (itemId: number, reason: string) => callOrQueue('void_item', { p_op: uid(), p_item_id: itemId, p_target_op: null, p_reason: reason }, 'إلغاء صنف');
+export const addItem = (sessionId: string, name: string, price: number, qty: number) => callOrQueue('add_session_item', { p_op: uid(), p_session: sessionId, p_name: name, p_price: price, p_qty: Math.min(Math.max(qty, 1), 100) }, T('إضافة ') + name);
+export const voidItem = (itemId: number, reason: string) => callOrQueue('void_item', { p_op: uid(), p_item_id: itemId, p_target_op: null, p_reason: reason }, T('إلغاء صنف'));
 export interface CloseReport { minutes: number; time_amount: number; items_amount: number; discount_amount: number; service_amount: number; total: number; deposit: number; remaining: number }
 export const closeSession = (body: { p_session_id: string; p_discount_kind: string | null; p_discount_value: number; p_service_kind: string | null; p_service_value: number }) =>
-  callOrQueue<CloseReport>('close_room_session', { ...body, p_ended_at: new Date().toISOString() }, 'إنهاء حساب غرفة');
+  callOrQueue<CloseReport>('close_room_session', { ...body, p_ended_at: new Date().toISOString() }, T('إنهاء حساب غرفة'));
 export const saveRates = (rows: { room_type: string; controllers: number; vip: boolean; hourly_price: number }[]) =>
   api('/rest/v1/room_rates', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
 export const patchRoom = (id: number, body: Record<string, unknown>) => api('/rest/v1/rooms?id=eq.' + id, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify(body) });

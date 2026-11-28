@@ -1,4 +1,5 @@
 import { isValidTable } from '@/features/tables';
+import { T } from '@/shared/i18n';
 
 export interface CartLine { key: string; id?: number; size?: number | null; name: string; price: number; qty: number }
 export type DiscKind = '' | 'percent' | 'amount';
@@ -15,7 +16,7 @@ export function addLine(c: CartLine[], l: Omit<CartLine, 'qty'>, qty = 1): CartL
 export const changeQty = (c: CartLine[], key: string, d: number): CartLine[] => c.map((x) => (x.key === key ? { ...x, qty: Math.min(x.qty + d, 50) } : x)).filter((x) => x.qty > 0);
 /** Table sales need a table that is in the active list; takeaway needs nothing. Returns an Arabic error or null. */
 export function validateSale(kind: 'takeaway' | 'table', table: number | null, lines: CartLine[], active?: number[]): string | null {
-  if (!lines.length) return 'السلة فاضية';
-  if (kind === 'table' && (table === null || !isValidTable(table) || (active && !active.includes(table)))) return 'اختار ترابيزة من الموجودين';
+  if (!lines.length) return T('السلة فاضية');
+  if (kind === 'table' && (table === null || !isValidTable(table) || (active && !active.includes(table)))) return T('اختار ترابيزة من الموجودين');
   return null;
 }

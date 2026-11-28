@@ -1,6 +1,7 @@
 import type { ReceiptData } from '@/features/receipts';
 import { timeBreakdown, timeReceiptLines, type TimeGroup } from '@/features/rooms-sessions/lib/receipt';
 import { currency } from '@/shared/lib/format';
+import { T } from '@/shared/i18n';
 
 export interface HSale { id: number; at: string; kind: 'takeaway' | 'table' | 'order'; label: string; customer_name?: string | null; total: number; discount_amount?: number; voided_at?: string | null; void_reason?: string | null; sale_items?: { name: string; qty: number; price: number }[] }
 export interface HSeg { room_id?: number | null; room_type?: string | null; rate?: number | null; id: number; reprices_prior?: boolean; session_id: string; controllers: number; vip?: boolean; started_at: string; ended_at: string | null }
@@ -21,15 +22,15 @@ export function rangeBounds(d1: string, t1: string, d2: string, t2: string): { g
   const at = (d: string, t: string) => { const [y, m, dd] = d.split('-').map(Number), [h, mi] = (t || '00:00').split(':').map(Number); return new Date(y, m - 1, dd, h || 0, mi || 0).getTime(); };
   return { gte: new Date(at(d1, t1)).toISOString(), lt: new Date(at(d2, t2 || '23:59') + 60000).toISOString() };
 }
-export const saleTitle = (s: HSale, tableName: (s: HSale) => string) => (s.kind === 'order' ? 'طلب تطبيق' : s.kind === 'table' ? 'ترابيزة ' + tableName(s) : 'تيك أواي');
+export const saleTitle = (s: HSale, tableName: (s: HSale) => string) => (s.kind === 'order' ? T('طلب تطبيق') : s.kind === 'table' ? T('ترابيزة ') + tableName(s) : T('تيك أواي'));
 
 export function saleReceipt(s: HSale, place: string, fmt: Fmt): ReceiptData {
   const items = s.sale_items || [];
   const sum = items.reduce((a, x) => a + x.qty * x.price, 0);
   const disc = s.discount_amount || Math.max(0, sum - s.total);
-  const totals: ReceiptData['totals'] = disc ? [['المجموع', sum + ' ' + currency()], ['خصم على الوقت', '− ' + disc + ' ' + currency()]] : [];
-  totals.push(['الإجمالي', s.total + ' ' + currency(), 'total']);
-  return { copy: true, place, customerName: s.customer_name || undefined, meta: [['الوقت', fmt(new Date(s.at))], ['رقم الإيصال', '#' + s.id]], lines: items.map((x) => [x.qty + ' × ' + x.name, x.qty * x.price + ' ' + currency()]), totals };
+  const totals: ReceiptData['totals'] = disc ? [[T('المجموع'), sum + ' ' + currency()], [T('خصم على الوقت'), '− ' + disc + ' ' + currency()]] : [];
+  totals.push([T('الإجمالي'), s.total + ' ' + currency(), 'total']);
+  return { copy: true, place, customerName: s.customer_name || undefined, meta: [[T('الوقت'), fmt(new Date(s.at))], [T('رقم الإيصال'), '#' + s.id]], lines: items.map((x) => [x.qty + ' × ' + x.name, x.qty * x.price + ' ' + currency()]), totals };
 }
 
 export function sessionReceipt(s: HSession, room: string, typeLabel: string, segs: HSeg[], items: HItem[], tier: (c: number) => string, fmt: Fmt, rates: Record<string, number> = {}, place?: (g: TimeGroup) => string): ReceiptData {
@@ -42,12 +43,12 @@ export function sessionReceipt(s: HSession, room: string, typeLabel: string, seg
   const lines: ReceiptData['lines'] = timeReceiptLines(bd, tier, place);
   live.forEach((x) => lines.push([x.qty === 1 && x.name.startsWith('إضافة: ') ? x.name : x.qty + ' × ' + x.name, x.qty * x.price + ' ' + currency()]));
   const total = s.amount || 0, disc = s.discount_amount || 0, svc = s.service_amount || 0, dep = s.deposit_amount || 0;
-  const totals: ReceiptData['totals'] = disc || svc ? [['المجموع', timeAmt + itemsAmt + ' ' + currency()]] : [];
-  if (disc) totals.push(['الخصم', '− ' + disc + ' ' + currency()]);
-  if (svc) totals.push(['الخدمة', '+ ' + svc + ' ' + currency()]);
-  totals.push(['الإجمالي', total + ' ' + currency(), 'total']);
-  if (dep) { totals.push(['مدفوع مقدم', '− ' + dep + ' ' + currency()]); totals.push(total - dep < 0 ? ['مستحق للعميل (استرداد)', Math.abs(total - dep) + ' ' + currency(), 'total'] : ['الباقي', total - dep + ' ' + currency(), 'total']); }
-  return { copy: true, place: room + (typeLabel ? ' (' + typeLabel + ')' : ''), meta: [['من', fmt(new Date(s.started_at))], ['إلى', fmt(new Date(s.ended_at || s.started_at))], ...(s.client_name ? [['العميل', s.client_name] as [string, string]] : []), ...((s.clients || 1) > 1 ? [['عدد العملاء', String(s.clients)] as [string, string]] : [])], lines, totals };
+  const totals: ReceiptData['totals'] = disc || svc ? [[T('المجموع'), timeAmt + itemsAmt + ' ' + currency()]] : [];
+  if (disc) totals.push([T('الخصم'), '− ' + disc + ' ' + currency()]);
+  if (svc) totals.push([T('الخدمة'), '+ ' + svc + ' ' + currency()]);
+  totals.push([T('الإجمالي'), total + ' ' + currency(), 'total']);
+  if (dep) { totals.push([T('مدفوع مقدم'), '− ' + dep + ' ' + currency()]); totals.push(total - dep < 0 ? [T('مستحق للعميل (استرداد)'), Math.abs(total - dep) + ' ' + currency(), 'total'] : [T('الباقي'), total - dep + ' ' + currency(), 'total']); }
+  return { copy: true, place: room + (typeLabel ? ' (' + typeLabel + ')' : ''), meta: [[T('من'), fmt(new Date(s.started_at))], [T('إلى'), fmt(new Date(s.ended_at || s.started_at))], ...(s.client_name ? [[T('العميل'), s.client_name] as [string, string]] : []), ...((s.clients || 1) > 1 ? [[T('عدد العملاء'), String(s.clients)] as [string, string]] : [])], lines, totals };
 }
 
 /** Case-insensitive match over title, summary and customer text; empty query matches all. */

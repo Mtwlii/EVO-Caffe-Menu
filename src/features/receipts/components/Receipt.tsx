@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { AppConfig } from '@/features/settings';
 import type { ReceiptData } from '../types';
 import { billText, waPhone, waUrl } from '../lib/wa';
+import { T } from '@/shared/i18n';
 
 export function ReceiptPaper({ data, cfg }: { data: ReceiptData; cfg: AppConfig }) {
   const logo = cfg.receipt.logo && /^data:image\/png;base64,/.test(String(cfg.receipt.logo_img || '')) ? String(cfg.receipt.logo_img) : null;
@@ -10,13 +11,13 @@ export function ReceiptPaper({ data, cfg }: { data: ReceiptData; cfg: AppConfig 
     <div className={'receipt-paper' + (cfg.receipt.width === 58 ? ' w58' : '')}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {logo && <img className="rc-logo" alt="" src={logo} />}
-      {data.preview && <div className="rc-copy" style={{ textAlign: 'center', fontWeight: 900, border: '2px solid #000', padding: '2px 0', margin: '2px 0' }}>*** حساب مبدئي · مش نهائي ***</div>}
-      {data.copy && <div className="rc-copy" style={{ textAlign: 'center', fontWeight: 900, border: '2px solid #000', padding: '2px 0', margin: '2px 0' }}>*** نسخة (إعادة طباعة) · مش الأصل ***</div>}
+      {data.preview && <div className="rc-copy" style={{ textAlign: 'center', fontWeight: 900, border: '2px solid #000', padding: '2px 0', margin: '2px 0' }}>{T('*** حساب مبدئي · مش نهائي ***')}</div>}
+      {data.copy && <div className="rc-copy" style={{ textAlign: 'center', fontWeight: 900, border: '2px solid #000', padding: '2px 0', margin: '2px 0' }}>{T('*** نسخة (إعادة طباعة) · مش الأصل ***')}</div>}
       <div className="rc-brand">{cfg.brand.name}</div>
       <div className="rc-sub">{cfg.receipt.subtitle}</div>
       {cfg.receipt.extra && <div className="rc-sub">{cfg.receipt.extra}</div>}
       <div className="rc-place">{data.place}</div>
-      {data.customerName?.trim() && <div className="rc-place">{'الاسم: ' + data.customerName.trim()}</div>}
+      {data.customerName?.trim() && <div className="rc-place">{T('الاسم: ') + data.customerName.trim()}</div>}
       {(data.meta || []).map((m, i) => <div className="rc-row" key={i}><span>{m[0]}</span><span>{m[1]}</span></div>)}
       <div className="rc-sep" />
       {data.lines.map((l, i) => <div className={'rc-row' + (l[2] === 'sub' ? ' rc-subline' : '')} key={i}><span>{l[0]}</span><span>{l[1]}</span></div>)}
@@ -35,19 +36,19 @@ function WhatsAppBill({ data, cfg }: { data: ReceiptData; cfg: AppConfig }) {
   const thanks = String(cfg.receipt.wa_thanks ?? '');
   const send = () => {
     const p = waPhone(phone);
-    if (!p) { setErr('رقم مش صح. مثال: 01012345678'); return; }
+    if (!p) { setErr(T('رقم مش صح. مثال: 01012345678')); return; }
     setErr('');
     window.open(waUrl(p, billText(data, { brand: cfg.brand.name, thanks })), '_blank', 'noopener');
   };
   return (
     <div className="wa-box">
-      <div className="name">إرسال الحساب على واتساب (اختياري)</div>
+      <div className="name">{T('إرسال الحساب على واتساب (اختياري)')}</div>
       <div className="r-add">
-        <input className="mini-in" inputMode="tel" dir="ltr" maxLength={20} placeholder="01xxxxxxxxx" aria-label="رقم العميل" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(''); }} />
-        <button className="btn small ghost" onClick={send}>واتساب</button>
+        <input className="mini-in" inputMode="tel" dir="ltr" maxLength={20} placeholder="01xxxxxxxxx" aria-label={T('رقم العميل')} value={phone} onChange={(e) => { setPhone(e.target.value); setErr(''); }} />
+        <button className="btn small ghost" onClick={send}>{T('واتساب')}</button>
       </div>
       {err && <div className="muted small-note">{err}</div>}
-      <div className="muted small-note">بيفتح واتساب برسالة الحساب جاهزة، وانت اللي بتدوس إرسال.</div>
+      <div className="muted small-note">{T('بيفتح واتساب برسالة الحساب جاهزة، وانت اللي بتدوس إرسال.')}</div>
     </div>
   );
 }
@@ -58,8 +59,8 @@ export function ReceiptModal({ data, cfg, onClose }: { data: ReceiptData; cfg: A
     <div className="bill-ov"><div className="bill-box receipt-box">
       <ReceiptPaper data={data} cfg={cfg} />
       {cfg.receipt.wa_on !== false && <WhatsAppBill data={data} cfg={cfg} />}
-      <button className="btn" onClick={print}>اطبع الإيصال</button>
-      <button className="btn ghost" onClick={onClose}>تم</button>
+      <button className="btn" onClick={print}>{T('اطبع الإيصال')}</button>
+      <button className="btn ghost" onClick={onClose}>{T('تم')}</button>
     </div></div>
   );
 }

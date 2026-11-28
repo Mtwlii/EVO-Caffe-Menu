@@ -1,20 +1,21 @@
 import type { Cart, OrderInfo } from '../types';
 import { currency } from '@/shared/lib/format';
 import { getBrand } from '@/features/brand/lib/brand';
+import { TV } from '@/shared/i18n';
 
 export const total = (c: Cart) => Object.values(c).reduce((a, l) => a + l.qty * l.price, 0);
 export const count = (c: Cart) => Object.values(c).reduce((a, l) => a + l.qty, 0);
 
 export function whatsappText(c: Cart, i: OrderInfo): string {
-  const lines = ['طلب جديد من منيو ' + getBrand().name, `${i.type} رقم: ${i.num.trim()}`];
-  if (i.who.trim()) lines.push(`الاسم: ${i.who.trim()}`);
+  const lines = [TV('طلب جديد من منيو ') + getBrand().name, TV('{0} رقم: {1}', i.type === 'غرفة' ? TV('غرفة') : TV('طاولة'), i.num.trim())];
+  if (i.who.trim()) lines.push(TV('الاسم: {0}', i.who.trim()));
   lines.push('');
   for (const l of Object.values(c)) {
     lines.push(`${l.qty} × ${l.name} (${l.price}) = ${l.qty * l.price}`);
-    if (l.note) lines.push(`   ملاحظة: ${l.note}`);
+    if (l.note) lines.push('   ' + TV('ملاحظة: {0}', l.note));
   }
-  lines.push('', `الإجمالي: ${total(c)} ${currency()}`);
-  if (i.note.trim()) lines.push(`ملاحظات: ${i.note.trim()}`);
+  lines.push('', TV('الإجمالي: {0} {1}', total(c), currency()));
+  if (i.note.trim()) lines.push(TV('ملاحظات: {0}', i.note.trim()));
   return lines.join('\n');
 }
 export const whatsappUrl = (c: Cart, i: OrderInfo) => `https://wa.me/${getBrand().contact.whatsapp}?text=${encodeURIComponent(whatsappText(c, i))}`;

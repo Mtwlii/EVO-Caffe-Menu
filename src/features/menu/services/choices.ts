@@ -1,14 +1,14 @@
 import { api } from '@/shared/lib/supabase';
 
-export interface Choice { name: string; price: number; category: string; /** DB menu_items.id (absent for the static fallback) so sales price server side and stock decrements */ id?: number; /** 1-based price index when the item has several prices */ size?: number | null }
+export interface Choice { name: string; /** English display name (with the same size suffix), when the menu has one */ en?: string; price: number; category: string; /** DB menu_items.id (absent for the static fallback) so sales price server side and stock decrements */ id?: number; /** 1-based price index when the item has several prices */ size?: number | null }
 interface DbCat { id: string; name_ar: string; sort: number }
-interface DbItem { id?: number; name: string; prices: number[]; category_id: string; hidden?: boolean; kind?: string; sort?: number }
+interface DbItem { id?: number; name: string; name_en?: string; prices: number[]; category_id: string; hidden?: boolean; kind?: string; sort?: number }
 
 /** Orderable lines for staff: same naming rule as live ("name (1)", "name (2)" when an item has several prices). */
 export function toChoices(cats: { id: string; title: string }[], items: DbItem[]): Choice[] {
   const out: Choice[] = [];
   cats.forEach((c) => items.filter((i) => i.category_id === c.id && !i.hidden && i.kind !== 'sub' && i.prices?.length).forEach((i) =>
-    i.prices.forEach((p, k) => out.push({ name: i.name + (i.prices.length > 1 ? ' (' + (k + 1) + ')' : ''), price: p, category: c.title, id: i.id, size: i.prices.length > 1 ? k + 1 : null }))));
+    i.prices.forEach((p, k) => out.push({ name: i.name + (i.prices.length > 1 ? ' (' + (k + 1) + ')' : ''), en: i.name_en ? i.name_en + (i.prices.length > 1 ? ' (' + (k + 1) + ')' : '') : undefined, price: p, category: c.title, id: i.id, size: i.prices.length > 1 ? k + 1 : null }))));
   return out;
 }
 

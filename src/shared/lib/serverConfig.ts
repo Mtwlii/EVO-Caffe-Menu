@@ -1,3 +1,4 @@
+import { T } from '@/shared/i18n';
 // Server-side read of the PUBLIC app_settings.config (anon key, same data the public menu reads). Used for page titles and API texts.
 // Cached for a minute by Next; falls back to env NEXT_PUBLIC_BRAND_NAME, then a neutral name. Never throws.
 export interface ServerBrand { name: string; currency: string; locale: string; dir: 'rtl' | 'ltr' }

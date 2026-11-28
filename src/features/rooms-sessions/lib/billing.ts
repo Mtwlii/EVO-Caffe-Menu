@@ -1,3 +1,4 @@
+import { T } from '@/shared/i18n';
 export interface Segment { id: number; session_id: string; controllers: number; vip?: boolean; started_at: string; ended_at: string | null; reprices_prior?: boolean; /** where this segment was billed after a room move (null = the session's own room/type), migration 031 */ room_id?: number | null; room_type?: string | null; /** hourly rate frozen when the segment started (migration 031); null on old rows */ rate?: number | null }
 export interface SessionItem { id: number; session_id: string; name: string; price: number; qty: number; source?: string; voided_at?: string | null; void_reason?: string | null; voided_by?: string | null }
 export type Rates = Record<string, number>;

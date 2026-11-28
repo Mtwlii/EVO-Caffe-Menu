@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '@/shared/lib/supabase';
 import { EMPTY_BUSY, busyCount, busyLabel, type Busy } from '../lib/busy';
+import { T } from '@/shared/i18n';
 
 interface Ctx { busy: Busy; reload: () => void; loaded: boolean }
 const BusyContext = createContext<Ctx>({ busy: EMPTY_BUSY, reload: () => {}, loaded: false });
@@ -19,7 +20,7 @@ export function BusyProvider({ children, tab, enabled = true }: { children: Reac
       api<{ id: number; name: string }[]>('/rest/v1/rooms?select=id,name&order=sort,id'),
     ]).then(([t, s, r]) => {
       const nm = new Map((r || []).map((x) => [x.id, x.name]));
-      setBusy({ tables: (t || []).map((x) => x.table_no), rooms: (s || []).map((x) => ({ id: x.room_id, name: nm.get(x.room_id) || 'غرفة ' + x.room_id, carried: !!x.carried_over })) }); setLoaded(true);
+      setBusy({ tables: (t || []).map((x) => x.table_no), rooms: (s || []).map((x) => ({ id: x.room_id, name: nm.get(x.room_id) || T('غرفة ') + x.room_id, carried: !!x.carried_over })) }); setLoaded(true);
     }).catch(() => {});
   }, [enabled]);
   const reload = useCallback(() => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(load, 300); }, [load]);
@@ -33,6 +34,6 @@ export function BusyBadge() {
   const { busy, loaded } = useBusy();
   if (!loaded) return null;
   const n = busyCount(busy);
-  const tip = n ? 'ترابيزات: ' + (busy.tables.join('، ') || '—') + ' · غرف: ' + (busy.rooms.map((r) => r.name).join('، ') || '—') : 'مفيش حاجة مفتوحة';
+  const tip = n ? T('ترابيزات: ') + (busy.tables.join(T('، ')) || '—') + T(' · غرف: ') + (busy.rooms.map((r) => r.name).join(T('، ')) || '—') : T('مفيش حاجة مفتوحة');
   return <span className={'busy-badge' + (n ? ' on' : '')} title={tip} role="status" aria-label={busyLabel(busy)}><i className="busy-dot" />{busyLabel(busy)}</span>;
 }

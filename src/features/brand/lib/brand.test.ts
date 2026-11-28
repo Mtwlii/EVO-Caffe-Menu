@@ -9,8 +9,8 @@ const c = mergeContact({ whatsapp: '+20 100-853-3066', phone: 'call me', address
 assert.equal(c.whatsapp, '201008533066'); assert.equal(c.phone, ''); assert.equal(c.address.length, 160); assert.equal(c.map, ''); assert.equal(c.autoOrder, false); assert.equal(c.instagram, 'https://instagram.com/a');
 assert.deepEqual(mergeContact(null), mergeContact(undefined)); assert.equal(mergeContact('x' as any).autoOrder, true);
 // brand from the stored config
-const b = brandFromConfig({ brand: { name: '  Moon Beans  ', logo_url: 'javascript:1' }, currency: 'ريال', locale: 'ar-SA', dir: 'ltr', cover_url: '/brands/m/c.jpg', contact: { whatsapp: '966500000000' } });
-assert.equal(b.name, 'Moon Beans'); assert.equal(b.logo_url, ''); assert.equal(b.currency, 'ريال'); assert.equal(b.locale, 'ar-SA'); assert.equal(b.dir, 'ltr'); assert.equal(b.cover_url, '/brands/m/c.jpg'); assert.equal(b.contact.whatsapp, '966500000000');
+const b = brandFromConfig({ brand: { name: '  Moon Beans  ', logo_url: 'javascript:1' }, currency: 'ريال', locale: 'ar-SA', lang: 'en', dir: 'ltr', cover_url: '/brands/m/c.jpg', contact: { whatsapp: '966500000000' } });
+assert.equal(b.name, 'Moon Beans'); assert.equal(b.logo_url, ''); assert.equal(b.currency, 'ريال'); assert.equal(b.locale, 'ar-SA'); assert.equal(b.dir, 'ltr'); assert.equal(b.lang, 'en'); assert.equal(b.cover_url, '/brands/m/c.jpg'); assert.equal(b.contact.whatsapp, '966500000000');
 const d = brandFromConfig(null); assert.equal(d.name, DEFAULT_BRAND.name); assert.equal(d.currency, 'جنيه'); assert.equal(d.locale, 'ar-EG'); assert.equal(d.dir, 'rtl');
 assert.equal(brandFromConfig({ locale: '<x>' }).locale, 'ar-EG');
 console.log('brand ok');

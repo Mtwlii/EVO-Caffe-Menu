@@ -4,6 +4,7 @@ import { BillModal, ReceiptModal, stamp, type ReceiptData } from '@/features/rec
 import { useAdmin } from '@/features/admin-shell/context';
 import { shiftReportLines, type ShiftReport } from '../lib/report';
 import { shiftStockJson } from '../services/shifts';
+import { T } from '@/shared/i18n';
 
 export function ShiftReportModal({ title, rep, shiftId, copy, onClose }: { copy?: boolean; title: string; rep: ShiftReport; shiftId?: number | null; onClose: () => void }) {
   const { role, cfg, tierLabel } = useAdmin();
@@ -13,5 +14,5 @@ export function ShiftReportModal({ title, rep, shiftId, copy, onClose }: { copy?
   const lines = shiftReportLines(full, tierLabel);
   if (receipt) return <ReceiptModal data={receipt} cfg={cfg} onClose={onClose} />;
   return <BillModal title={title} lines={lines} onClose={onClose} extra={
-    <button className="btn ghost" onClick={() => setReceipt({ copy, place: title, meta: [['التاريخ', stamp()]], lines: lines.filter((l) => l[2] !== 'total') as ReceiptData['lines'], totals: lines.filter((l) => l[2] === 'total') as ReceiptData['totals'] })}>اطبع التقرير</button>} />;
+    <button className="btn ghost" onClick={() => setReceipt({ copy, place: title, meta: [[T('التاريخ'), stamp()]], lines: lines.filter((l) => l[2] !== 'total') as ReceiptData['lines'], totals: lines.filter((l) => l[2] === 'total') as ReceiptData['totals'] })}>{T('اطبع التقرير')}</button>} />;
 }

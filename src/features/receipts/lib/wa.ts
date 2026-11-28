@@ -1,4 +1,5 @@
 import type { ReceiptData } from '../types';
+import { T } from '@/shared/i18n';
 
 /** Normalises an Egyptian (or international) number to the digits wa.me expects, or null when it is not a phone.
  *  01012345678 -> 201012345678 · +20 101 234 5678 -> 201012345678 · 00201012345678 -> 201012345678 */
@@ -20,7 +21,7 @@ export function billText(d: ReceiptData, o: WaBillOptions): string {
   const L: string[] = [];
   if (o.brand.trim()) L.push(o.brand.trim());
   if (d.place) L.push(d.place);
-  if (d.customerName && d.customerName.trim()) L.push('الاسم: ' + d.customerName.trim());
+  if (d.customerName && d.customerName.trim()) L.push(T('الاسم: ') + d.customerName.trim());
   (d.meta || []).forEach((m) => L.push(m[0] + ': ' + m[1]));
   const lines = d.lines.filter((l) => l[2] !== 'sub');
   if (lines.length) L.push('', ...lines.map((l) => '• ' + l[0] + ' — ' + l[1]));

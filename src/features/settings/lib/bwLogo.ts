@@ -1,3 +1,4 @@
+import { T } from '@/shared/i18n';
 /** Browser side: converts any image to a black and white PNG (max 300x200) so thermal printers print the receipt logo sharp. Same rule as live. */
 export function toBwLogo(src: string): Promise<string> {
   return new Promise((ok, bad) => {
@@ -11,8 +12,8 @@ export function toBwLogo(src: string): Promise<string> {
       for (let i = 0; i < a.length; i += 4) { const v = a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114 < 170 ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
       x.putImageData(d, 0, 0); ok(c.toDataURL('image/png'));
     };
-    im.onerror = () => bad(new Error('الصورة مش مقروءة (PNG أو JPG أو SVG)'));
+    im.onerror = () => bad(new Error(T('الصورة مش مقروءة (PNG أو JPG أو SVG)')));
     im.src = src;
   });
 }
-export const readFileAsDataUrl = (f: File) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error('تعذر قراءة الملف')); r.readAsDataURL(f); });
+export const readFileAsDataUrl = (f: File) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error(T('تعذر قراءة الملف'))); r.readAsDataURL(f); });

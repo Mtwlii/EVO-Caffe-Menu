@@ -1,3 +1,4 @@
+import { dirOf, getLang, setVenueLang } from '@/shared/i18n';
 import { api } from '@/shared/lib/supabase';
 import { setCurrency, setLocale } from '@/shared/lib/format';
 import { applyTheme, type Theme } from '@/features/settings/lib/theme';
@@ -6,8 +7,9 @@ import { brandFromConfig, setBrand, type Brand } from '../lib/brand';
 const KEY = 'cafe-public-config-v1';
 function apply(b: Brand) {
   setCurrency(b.currency); setLocale(b.locale); setBrand(b);
+  if (setVenueLang(b.lang) && typeof window !== 'undefined') window.location.reload(); // first visit only: the venue language differs from what this device had drawn
   if (typeof document === 'undefined') return;
-  const d = document.documentElement; d.dir = b.dir; d.lang = b.locale.split('-')[0];
+  const d = document.documentElement; d.dir = dirOf(getLang()); d.lang = getLang();
   d.style.setProperty('--brand-name', JSON.stringify(b.name));
   d.style.setProperty('--cover-url', b.cover_url ? 'url("' + b.cover_url + '")' : 'none');
   applyTheme((b.theme || {}) as Theme, 'site');
