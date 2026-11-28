@@ -1,13 +1,14 @@
-export interface Day { day: string; rooms: number; sales: number; revenue: number; expenses: number; cost: number; profit: number }
+export interface Day { day: string; rooms: number; sales: number; revenue: number; expenses: number; income?: number; cost: number; profit: number }
 export interface Dashboard {
   tz: string; day_start_hour: number; days: Day[];
   top_items?: { name: string; qty: number; revenue: number; cost: number }[]; hours?: { hr: number; n: number; revenue: number }[];
   rooms?: { name: string; sessions: number; minutes: number; amount: number }[]; cashiers?: { who: string; n: number; amount: number }[];
+  expense_cats?: { cat: string; n: number; amount: number }[]; income_cats?: { cat: string; n: number; amount: number }[];
 }
 const sum = (d: Day[], k: keyof Day) => d.reduce((a, x) => a + Number(x[k]), 0);
 export function totals(days: Day[]) {
-  const revenue = sum(days, 'revenue'), cost = sum(days, 'cost'), expenses = sum(days, 'expenses'), profit = sum(days, 'profit');
-  return { revenue, cost, expenses, profit, margin: revenue ? Math.round((profit / revenue) * 100) : null };
+  const revenue = sum(days, 'revenue'), cost = sum(days, 'cost'), expenses = sum(days, 'expenses'), income = sum(days, 'income'), profit = sum(days, 'profit');
+  return { revenue, cost, expenses, income, profit, margin: revenue ? Math.round((profit / revenue) * 100) : null };
 }
 /** Bar width percent against the max of the series (min 1 so empty series do not divide by zero). */
 export const barPct = (v: number, max: number) => Math.round((Number(v) / Math.max(max, 1)) * 100);

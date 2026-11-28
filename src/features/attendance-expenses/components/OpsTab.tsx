@@ -5,7 +5,7 @@ import { isQueued } from '@/features/offline-queue';
 import { getSession } from '@/shared/lib/supabase';
 import { downloadCsv } from '@/shared/lib/csv';
 import { toAscii } from '@/features/menu-editor/lib/prices';
-import { advanceBalances, dayKey, expenseTotal, fmtT, hours, localInput, monthRange, summarizeAttendance, who, type Adv, type Att } from '../lib/ops';
+import { advanceBalances, codeNames, dayKey, expenseTotal, liveTotal, fmtT, hours, localInput, monthRange, summarizeAttendance, who, type Adv, type Att } from '../lib/ops';
 import * as S from '../services/ops';
 
 const amt = (v: string) => parseInt(toAscii(v).replace(/\D/g, ''), 10);
@@ -52,22 +52,68 @@ function Rec({ r, run }: { r: Att; run: Run }) {
 function Expenses({ admin }: { admin: boolean }) {
   const { toast, can, cfg } = useAdmin();
   const [shift, setShift] = useState<{ id: number; label?: string } | null | undefined>(undefined); const [rows, setRows] = useState<S.Expense[]>([]);
-  const [am, setAm] = useState(''); const [rs, setRs] = useState('');
+  const [am, setAm] = useState(''); const [rs, setRs] = useState(''); const [cat, setCat] = useState(''); const [codes, setCodes] = useState<S.Code[]>([]);
+  useEffect(() => { S.loadCodes().then((c) => setCodes(c || [])).catch(() => {}); }, []);
   const load = useCallback(async () => { try { const sh = await S.openShift(); setShift(sh); setRows(sh ? (await S.loadExpenses(sh.id)) || [] : []); } catch (e: any) { toast('تعذر التحميل: ' + e.message, true); } }, [toast]);
   useEffect(() => { load(); }, [load]);
   if (shift === undefined) return <div className="muted">بيحمّل...</div>;
   if (!shift) return <div className="muted">مفيش وردية مفتوحة. افتح وردية من صفحة الغرف الأول.</div>;
-  const add = async () => { const v = amt(am); if (!(v > 0) || rs.trim().length < 2) return toast('المبلغ والسبب مطلوبين', true); try { const res = await S.logExpense(v, rs.trim()); if (isQueued(res)) toast('أوفلاين: المصروف اتحفظ وهيتسجّل لما النت يرجع', true); else toast('اتسجل المصروف'); setAm(''); setRs(''); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
+  const add = async () => { const v = amt(am); if (!(v > 0) || rs.trim().length < 2) return toast('المبلغ والسبب مطلوبين', true); try { const res = await S.logExpense(v, rs.trim(), cat); if (isQueued(res)) toast('أوفلاين: المصروف اتحفظ وهيتسجّل لما النت يرجع', true); else toast('اتسجل المصروف'); setAm(''); setRs(''); setCat(''); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
   const vd = async (x: S.Expense) => { const r = window.prompt('سبب إلغاء المصروف؟'); if (!r || r.trim().length < 2) return; try { await S.voidExpense(x.id, r.trim()); toast('اتلغى'); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
   return (
     <div>
       <div className="row"><div className="cur">{'مصروف جديد في الوردية ' + (shift.label || '#' + shift.id) + (admin || !cfg.expense_cap ? '' : ' · الحد ' + cfg.expense_cap + ' جنيه للمرة')}</div>
         <input className="price-in" inputMode="numeric" placeholder="المبلغ" value={am} onChange={(e) => setAm(e.target.value)} />
+        {codeNames(codes, 'expense').length > 0 && <select className="mini-s" aria-label="تصنيف المصروف" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">بدون تصنيف</option>{codeNames(codes, 'expense').map((n) => <option key={n}>{n}</option>)}</select>}
         <input className="m-in" maxLength={120} placeholder="السبب (مثال: ثلج، منظفات)" value={rs} onChange={(e) => setRs(e.target.value)} />
         <button className="btn small" disabled={!can('expense')} onClick={add}>سجّل المصروف</button></div>
-      {rows.map((x) => <div className={'row' + (x.voided_at ? ' oos' : '')} key={x.id}><div className="cur">{fmtT(x.at) + ' · ' + who(x.actor) + ' · ' + x.reason + (x.voided_at ? ' · ملغي: ' + x.void_reason : '')}</div><div className="name">{x.amount + ' جنيه'}</div>
+      {rows.map((x) => <div className={'row' + (x.voided_at ? ' oos' : '')} key={x.id}><div className="cur">{fmtT(x.at) + ' · ' + who(x.actor) + (x.category ? ' · [' + x.category + ']' : '') + ' · ' + x.reason + (x.voided_at ? ' · ملغي: ' + x.void_reason : '')}</div><div className="name">{x.amount + ' جنيه'}</div>
         {admin && !x.voided_at && <button className="btn small ghost danger" onClick={() => vd(x)}>إلغاء</button>}</div>)}
       <div className="bill-row total"><span>{'إجمالي مصروفات الوردية: ' + expenseTotal(rows) + ' جنيه (بيتخصم من النقدية المتوقعة عند قفل الوردية)'}</span></div>
+    </div>
+  );
+}
+
+function Income({ admin }: { admin: boolean }) {
+  const { toast, can } = useAdmin();
+  const [shift, setShift] = useState<{ id: number; label?: string } | null | undefined>(undefined); const [rows, setRows] = useState<S.Income[]>([]);
+  const [am, setAm] = useState(''); const [nt, setNt] = useState(''); const [cat, setCat] = useState(''); const [codes, setCodes] = useState<S.Code[]>([]);
+  useEffect(() => { S.loadCodes().then((c) => setCodes(c || [])).catch(() => {}); }, []);
+  const load = useCallback(async () => { try { const sh = await S.openShift(); setShift(sh); setRows(sh ? (await S.loadIncome(sh.id)) || [] : []); } catch (e: any) { toast('تعذر التحميل: ' + e.message, true); } }, [toast]);
+  useEffect(() => { load(); }, [load]);
+  if (shift === undefined) return <div className="muted">بيحمّل...</div>;
+  if (!shift) return <div className="muted">مفيش وردية مفتوحة. افتح وردية من صفحة الغرف الأول.</div>;
+  const add = async () => { const v = amt(am); if (!(v > 0) || nt.trim().length < 2) return toast('المبلغ والبيان مطلوبين', true); try { const res = await S.logIncome(v, nt.trim(), cat); if (isQueued(res)) toast('أوفلاين: الإيراد اتحفظ وهيتسجّل لما النت يرجع', true); else toast('اتسجل الإيراد'); setAm(''); setNt(''); setCat(''); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
+  const vd = async (x: S.Income) => { const r = window.prompt('سبب إلغاء الإيراد؟'); if (!r || r.trim().length < 2) return; try { await S.voidIncome(x.id, r.trim()); toast('اتلغى'); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
+  return (
+    <div>
+      <div className="row"><div className="cur">{'إيراد تاني في الوردية ' + (shift.label || '#' + shift.id)}</div>
+        <input className="price-in" inputMode="numeric" placeholder="المبلغ" value={am} onChange={(e) => setAm(e.target.value)} />
+        {codeNames(codes, 'income').length > 0 && <select className="mini-s" aria-label="تصنيف الإيراد" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">بدون تصنيف</option>{codeNames(codes, 'income').map((n) => <option key={n}>{n}</option>)}</select>}
+        <input className="m-in" maxLength={120} placeholder="البيان (مثال: بيع دراع، رسوم بطولة)" value={nt} onChange={(e) => setNt(e.target.value)} />
+        <button className="btn small" disabled={!can('income')} onClick={add}>سجّل الإيراد</button></div>
+      {rows.map((x) => <div className={'row' + (x.voided_at ? ' oos' : '')} key={x.id}><div className="cur">{fmtT(x.at) + ' · ' + who(x.actor) + (x.category ? ' · [' + x.category + ']' : '') + ' · ' + x.note + (x.voided_at ? ' · ملغي: ' + x.void_reason : '')}</div><div className="name">{x.amount + ' جنيه'}</div>
+        {admin && !x.voided_at && <button className="btn small ghost danger" onClick={() => vd(x)}>إلغاء</button>}</div>)}
+      <div className="bill-row total"><span>{'إجمالي الإيرادات التانية في الوردية: ' + liveTotal(rows) + ' جنيه (بتتضاف للنقدية المتوقعة عند قفل الوردية)'}</span></div>
+    </div>
+  );
+}
+
+function Codes() {
+  const { toast } = useAdmin();
+  const [codes, setCodes] = useState<S.Code[]>([]); const [kind, setKind] = useState<'expense' | 'income'>('expense'); const [nm, setNm] = useState('');
+  const load = useCallback(() => { S.loadCodes().then((c) => setCodes(c || [])).catch((e) => toast('تعذر التحميل: ' + e.message, true)); }, [toast]);
+  useEffect(load, [load]);
+  const run = async (p: Promise<unknown>, ok: string) => { try { await p; toast(ok); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
+  return (
+    <div>
+      <div className="row"><select className="mini-s" aria-label="نوع الكود" value={kind} onChange={(e) => setKind(e.target.value as 'expense' | 'income')}><option value="expense">كود مصروف</option><option value="income">كود إيراد</option></select>
+        <input className="m-in" maxLength={40} placeholder="الاسم (مثال: كهرباء، إيجار، بطولات)" value={nm} onChange={(e) => setNm(e.target.value)} />
+        <button className="btn small" onClick={() => { if (!nm.trim()) return toast('اكتب الاسم', true); run(S.saveCode(null, kind, nm.trim()), 'اتضاف الكود').then(() => setNm('')); }}>إضافة كود</button></div>
+      {(['expense', 'income'] as const).map((k) => <div className="ops-emp" key={k}><div className="name">{k === 'expense' ? 'أكواد المصروفات' : 'أكواد الإيرادات التانية'}</div>
+        {codes.filter((c) => c.kind === k).map((c) => <div className={'row' + (c.active ? '' : ' oos')} key={c.id}><div className="cur">{c.name + (c.active ? '' : ' (موقوف)')}</div>
+          <button className="btn small ghost" onClick={() => run(S.saveCode(c.id, k, c.name, !c.active), c.active ? 'اتوقف' : 'اتفعّل')}>{c.active ? 'إيقاف' : 'تفعيل'}</button></div>)}
+        {!codes.some((c) => c.kind === k) && <div className="muted">مفيش أكواد. التصنيف اختياري.</div>}</div>)}
     </div>
   );
 }
@@ -103,13 +149,15 @@ function Advances({ month, admin, me }: { month: string; admin: boolean; me: str
 }
 
 export function OpsTab() {
-  const { role } = useAdmin(); const admin = role === 'admin'; const me = getSession()?.user?.email || '';
+  const { role, can } = useAdmin(); const admin = role === 'admin'; const me = getSession()?.user?.email || '';
   const [month, setMonth] = useState(dayKey(new Date()).slice(0, 7));
   return (
     <div>
       {admin && <div className="row"><div className="cur">الشهر</div><input className="mini-in" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>}
       <div className="room ops-sec"><div className="r-title">الحضور والانصراف</div><Attendance month={month} admin={admin} me={me} /></div>
       <div className="room ops-sec"><div className="r-title">مصروفات الوردية</div><Expenses admin={admin} /></div>
+      <div className="room ops-sec"><div className="r-title">إيرادات تانية</div><Income admin={admin} /></div>
+      {(admin || can('codes_edit')) && <div className="room ops-sec"><div className="r-title">أكواد المصروفات والإيرادات</div><Codes /></div>}
       <div className="room ops-sec"><div className="r-title">السلف</div><Advances month={month} admin={admin} me={me} /></div>
     </div>
   );

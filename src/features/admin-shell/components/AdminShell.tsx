@@ -25,7 +25,7 @@ type TabId = 'menu' | 'rooms' | 'tables' | 'orders' | 'sale' | 'ops' | 'stock' |
 const TABS: { id: TabId; label: string; admin?: boolean; perm?: string; soon?: string }[] = [
   { id: 'menu', label: 'المنيو', perm: 'menu_edit' }, { id: 'rooms', label: 'غرف البلايستيشن' }, { id: 'tables', label: 'الترابيزات' }, { id: 'orders', label: 'الطلبات' },
   { id: 'sale', label: 'بيع سريع' }, { id: 'ops', label: 'الحضور والمالية' }, { id: 'stock', label: 'المخزون' },
-  { id: 'dash', label: 'التقارير', admin: true }, { id: 'history', label: 'سجل الإيصالات', perm: 'reprint' }, { id: 'shiftrep', label: 'تقرير الوردية' }, { id: 'venue', label: 'الغرف والترابيزات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
+  { id: 'dash', label: 'التقارير', perm: 'reports_view' }, { id: 'history', label: 'سجل الإيصالات', perm: 'reprint' }, { id: 'shiftrep', label: 'تقرير الوردية' }, { id: 'venue', label: 'الغرف والترابيزات', admin: true }, { id: 'staff', label: 'الموظفين', admin: true }, { id: 'settings', label: 'الإعدادات', admin: true }, { id: 'account', label: 'حسابي' },
 ];
 
 export function AdminShell() {

@@ -9,7 +9,7 @@ import { saveRates } from '../services/rooms';
 const DEFAULT_RATE: Record<number, number> = { 2: 40, 4: 60 };
 
 export function RatesEditor({ rates, reload }: { rates: Rates; reload: () => void }) {
-  const { typeIds, typeLabel, tierLabel, toast } = useAdmin();
+  const { typeIds, typeLabel, tierLabel, toast, can } = useAdmin();
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const cur = (t: string, c: number, vip: boolean) => vals[rkey(t, c, vip)] ?? String(rates[rkey(t, c, vip)] ?? DEFAULT_RATE[c]);
@@ -31,8 +31,9 @@ export function RatesEditor({ rates, reload }: { rates: Rates; reload: () => voi
     try { await saveRates(rows); toast('الأسعار اتحفظت'); setVals({}); reload(); } catch (e: any) { toast('فشل حفظ الأسعار: ' + e.message, true); }
     setBusy(false);
   };
+  if (!can('rates_edit')) return null;
   return (
-    <div className="room rates adm-only">
+    <div className="room rates">
       <div className="r-title">أسعار الساعة</div>
       <div className="muted small-note">{'الافتراضي: ' + tierLabel(2) + ' ' + DEFAULT_RATE[2] + ' و ' + tierLabel(4) + ' ' + DEFAULT_RATE[4] + ' جنيه/ساعة. عدّل واضغط حفظ.'}</div>
       {typeIds.flatMap((t) => [2, 4].map((c) => cell(t, c, false)))}

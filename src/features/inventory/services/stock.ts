@@ -14,3 +14,6 @@ export const bulkStock = (lines: { name: string; qty: number; unit: string; min:
   rpc<{ items: number; skipped: number; mode: string }>('stock_bulk', { p_lines: lines, p_mode: mode });
 export const loadMoves = () => api<Move[]>('/rest/v1/stock_moves?select=*&order=id.desc&limit=40');
 export const loadMenuLite = () => api<{ id: number; name: string; prices: number[] }[]>('/rest/v1/menu_items?select=id,name,prices&hidden=eq.false&order=name&limit=1000');
+export interface CountRow { id: number; at: string; item_id: number; expected: number; actual: number; diff: number }
+/** Stock count differences (read policy: admin or the cashier permission stock_reports, migration 032). */
+export const loadCountRows = () => api<CountRow[]>('/rest/v1/stock_counts?select=id,at,item_id,expected,actual,diff&order=id.desc&limit=60');

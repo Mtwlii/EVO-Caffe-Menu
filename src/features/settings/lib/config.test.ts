@@ -10,3 +10,5 @@ assert.equal(textToShifts(' a \n\n b').length, 2);
 assert.equal(permOn({}, 'close'), true); assert.equal(permOn({}, 'advance'), false); assert.equal(permOn({ close: false }, 'close'), false);
 console.log('settings ok');
 assert.equal(permOn({}, 'menu_edit'), false); assert.equal(permOn({ menu_edit: true }, 'menu_edit'), true); assert.equal(permOn({}, 'reprint'), true); assert.equal(permOn({ reprint: false }, 'reprint'), false); assert.equal(permOn({}, 'move'), true);
+for (const k of ['rates_edit', 'rooms_edit', 'reports_view', 'stock_reports', 'codes_edit']) { assert.equal(permOn({}, k), false); assert.equal(permOn({ [k]: true }, k), true); }
+assert.equal(permOn({}, 'income'), true); assert.equal(permOn({}, 'reprint'), true);

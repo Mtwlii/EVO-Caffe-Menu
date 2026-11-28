@@ -23,3 +23,7 @@ export function advanceBalances(rows: Adv[], from: string, to: string) {
   return { bal, month };
 }
 export const expenseTotal = (rows: { amount: number; voided_at?: string | null }[]) => rows.reduce((a, x) => a + (x.voided_at ? 0 : x.amount), 0);
+/** Active code names of one kind, sorted; used by the category pickers. */
+export const codeNames = (codes: { kind: string; name: string; active: boolean }[], kind: 'expense' | 'income') => codes.filter((c) => c.kind === kind && c.active).map((c) => c.name).sort((a, b) => a.localeCompare(b, 'ar'));
+/** Same sum rule for voidable money rows (expenses and other income). */
+export const liveTotal = expenseTotal;

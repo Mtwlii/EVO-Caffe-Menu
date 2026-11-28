@@ -13,7 +13,7 @@ const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
 
 /** Admin reports: revenue, item cost, expenses, profit per day / item / hour / room / cashier. All numbers come from the `dashboard` RPC. */
 export function ReportsTab() {
-  const { toast } = useAdmin();
+  const { toast, role } = useAdmin();
   const [d1, setD1] = useState(ymd(monthStart(new Date()))); const [d2, setD2] = useState(ymd(new Date()));
   const [cx, setCx] = useState<CancelledTab[]>([]);
   const [d, setD] = useState<Dashboard | null>(null); const [err, setErr] = useState('');
@@ -32,12 +32,16 @@ export function ReportsTab() {
       {err && <div className="muted">{'تعذر التحميل: ' + err}</div>}
       {!d && !err && <div className="muted">بيحمّل...</div>}
       {d && t && <div>
-        <div className="dash-cards">{([['الإيراد', t.revenue], ['تكلفة الأصناف', t.cost], ['المصروفات', t.expenses], ['صافي الربح', t.profit], ['هامش الربح', t.margin === null ? '—' : t.margin + '%']] as [string, number | string][]).map((c, i) => (
-          <div className={'dash-card' + (i === 3 ? ' hi' : '')} key={c[0]}><div className="dash-k">{c[0]}</div><div className="dash-v">{typeof c[1] === 'number' ? Math.round(c[1]) + ' جنيه' : c[1]}</div></div>))}</div>
+        <div className="dash-cards">{([['الإيراد', t.revenue], ['تكلفة الأصناف', t.cost], ['المصروفات', t.expenses], ['إيرادات تانية', t.income], ['صافي الربح', t.profit], ['هامش الربح', t.margin === null ? '—' : t.margin + '%']] as [string, number | string][]).map((c, i) => (
+          <div className={'dash-card' + (c[0] === 'صافي الربح' ? ' hi' : '')} key={c[0]}><div className="dash-k">{c[0]}</div><div className="dash-v">{typeof c[1] === 'number' ? Math.round(c[1]) + ' جنيه' : c[1]}</div></div>))}</div>
         <div className="muted">{'اليوم التجاري بتوقيت ' + d.tz + ' ويبدأ الساعة ' + d.day_start_hour + ':00. التكلفة بتتحسب من الوصفات أو تكلفة الصنف، والأصناف بدون تكلفة بتتحسب صفر.'}</div>
         <div className="name">يوم بيوم</div>
-        <div className="dash-t"><div className="dash-r dash-h">{['اليوم', 'غرف', 'مبيعات', 'مصروفات', 'تكلفة', 'ربح'].map((h) => <span key={h}>{h}</span>)}</div>
-          {(d.days || []).map((x) => <div className="dash-r" key={x.day}>{[x.day, x.rooms, x.sales, x.expenses, Math.round(x.cost), Math.round(x.profit)].map((v, i) => <span key={i}>{String(v)}</span>)}<i className="dash-bar" style={{ width: barPct(x.revenue, mx) + '%' }} /></div>)}</div>
+        <div className="dash-t"><div className="dash-r dash-h">{['اليوم', 'غرف', 'مبيعات', 'مصروفات', 'إيرادات تانية', 'تكلفة', 'ربح'].map((h) => <span key={h}>{h}</span>)}</div>
+          {(d.days || []).map((x) => <div className="dash-r" key={x.day}>{[x.day, x.rooms, x.sales, x.expenses, x.income || 0, Math.round(x.cost), Math.round(x.profit)].map((v, i) => <span key={i}>{String(v)}</span>)}<i className="dash-bar" style={{ width: barPct(x.revenue, mx) + '%' }} /></div>)}</div>
+        <div className="name">المصروفات حسب التصنيف</div>
+        {(d.expense_cats || []).length ? <Table head={['التصنيف', 'عدد', 'المبلغ']} rows={(d.expense_cats || []).map((x) => [x.cat, x.n, x.amount])} /> : <div className="muted">مفيش مصروفات في الفترة دي</div>}
+        <div className="name">الإيرادات التانية حسب التصنيف</div>
+        {(d.income_cats || []).length ? <Table head={['التصنيف', 'عدد', 'المبلغ']} rows={(d.income_cats || []).map((x) => [x.cat, x.n, x.amount])} /> : <div className="muted">مفيش إيرادات تانية في الفترة دي</div>}
         <div className="name">أعلى الأصناف مبيعاً</div>
         <Table head={['الصنف', 'العدد', 'الإيراد', 'التكلفة']} rows={(d.top_items || []).map((x) => [x.name, x.qty, x.revenue, Math.round(x.cost)])} />
         <div className="name">أوقات الذروة (الإيراد حسب الساعة)</div>
@@ -48,8 +52,8 @@ export function ReportsTab() {
         {cx.length ? <Table head={['الترابيزة', 'الوقت', 'اتقفلت بواسطة', 'السبب', 'المبلغ']} rows={cx.map((x) => [x.table_no + (x.customer ? ' - ' + x.customer : ''), new Date(x.closed_at).toLocaleString('ar-EG'), who(x.closed_by || ''), x.reason, x.unpaid_total + ' جنيه'])} /> : <div className="muted">مفيش</div>}
         <div className="name">حسب الكاشير</div>
         <Table head={['الكاشير', 'عمليات', 'الإيراد']} rows={(d.cashiers || []).map((x) => [who(x.who), x.n, x.amount])} />
-        <button className="btn small ghost" onClick={() => downloadCsv('report-' + d1 + '_' + d2 + '.csv', [['اليوم', 'غرف', 'مبيعات', 'إيراد', 'مصروفات', 'تكلفة', 'ربح'], ...(d.days || []).map((x) => [x.day, x.rooms, x.sales, x.revenue, x.expenses, x.cost, x.profit])])}>تصدير CSV</button>
-        <button className="btn small ghost" onClick={backup}>نسخة احتياطية كاملة (JSON)</button>
+        <button className="btn small ghost" onClick={() => downloadCsv('report-' + d1 + '_' + d2 + '.csv', [['اليوم', 'غرف', 'مبيعات', 'إيراد', 'مصروفات', 'إيرادات تانية', 'تكلفة', 'ربح'], ...(d.days || []).map((x) => [x.day, x.rooms, x.sales, x.revenue, x.expenses, x.income || 0, x.cost, x.profit])])}>تصدير CSV</button>
+        {role === 'admin' && <button className="btn small ghost" onClick={backup}>نسخة احتياطية كاملة (JSON)</button>}
       </div>}
     </div>
   );

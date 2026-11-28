@@ -4,7 +4,7 @@ import { useAdmin } from '@/features/admin-shell/context';
 import { BillModal } from '@/features/receipts';
 import { downloadCsv } from '@/shared/lib/csv';
 import { MOVE_KIND, fq, lowItems, num, parseBulk, recipeCost, stockValue, type RecipeLine, type StockItem } from '../lib/stock';
-import { bulkStock, countStock, listStock, loadCosts, loadMenuLite, loadMoves, loadRecipes, moveStock, saveItem, setMenuCost, setRecipe, type Move } from '../services/stock';
+import { bulkStock, countStock, listStock, loadCosts, loadMenuLite, loadCountRows, loadMoves, loadRecipes, moveStock, saveItem, setMenuCost, setRecipe, type CountRow, type Move } from '../services/stock';
 
 type Menu = { id: number; name: string; prices: number[] };
 
@@ -141,12 +141,12 @@ function BulkStock({ reload }: { reload: () => void }) {
 }
 
 export function InventoryTab() {
-  const { role, toast, can } = useAdmin(); const admin = role === 'admin'; const canEdit = admin || can('stock_edit');
-  const [items, setItems] = useState<StockItem[] | null>(null); const [menu, setMenu] = useState<Menu[]>([]); const [moves, setMoves] = useState<Move[]>([]);
+  const { role, toast, can } = useAdmin(); const admin = role === 'admin'; const canEdit = admin || can('stock_edit'); const seeLog = admin || can('stock_reports');
+  const [items, setItems] = useState<StockItem[] | null>(null); const [menu, setMenu] = useState<Menu[]>([]); const [moves, setMoves] = useState<Move[]>([]); const [counts, setCounts] = useState<CountRow[]>([]);
   const reload = useCallback(() => {
     listStock().then((r) => setItems(r || [])).catch((e) => toast('تعذر التحميل: ' + e.message, true));
-    if (admin) { loadMoves().then((m) => setMoves(m || [])).catch(() => {}); }
-  }, [admin, toast]);
+    if (seeLog) { loadMoves().then((m) => setMoves(m || [])).catch(() => {}); loadCountRows().then((c) => setCounts(c || [])).catch(() => {}); }
+  }, [seeLog, toast]);
   useEffect(() => { reload(); if (admin) loadMenuLite().then((m) => setMenu(m || [])).catch(() => {}); }, [reload, admin]);
   if (!items) return <div className="muted">بيحمّل...</div>;
   const act = items.filter((i) => i.active), low = lowItems(items);
@@ -162,7 +162,8 @@ export function InventoryTab() {
         <Count items={act} admin={admin} reload={reload} />
       </div>
       {admin && <div className="ops-sec"><h3>الوصفات والتكلفة (خصم تلقائي عند البيع)</h3><Recipes items={items} menu={menu} /></div>}
-      {admin && <div className="ops-sec"><h3>سجل الحركات</h3>
+      {seeLog && <div className="ops-sec"><h3>سجل الحركات وفروق الجرد</h3>
+        {counts.filter((c) => Number(c.diff) !== 0).slice(0, 20).map((c) => { const i = items.find((x) => x.id === c.item_id); return <div className="cur" key={'c' + c.id}>{new Date(c.at).toLocaleString('ar-EG') + ' · جرد · ' + (i?.name || '?') + ' · المتوقع ' + fq(c.expected) + ' · الفعلي ' + fq(c.actual) + ' · فرق ' + (Number(c.diff) > 0 ? '+' : '') + fq(c.diff)}</div>; })}
         {moves.map((m) => { const i = items.find((x) => x.id === m.item_id); return <div className="cur" key={m.id}>{new Date(m.at).toLocaleString('ar-EG') + ' · ' + (MOVE_KIND[m.kind] || m.kind) + ' · ' + (i?.name || '?') + ' ' + (Number(m.delta) > 0 ? '+' : '') + fq(m.delta) + ' ' + (i?.unit || '') + (m.note ? ' · ' + m.note : '')}</div>; })}
         {!moves.length && <div className="muted">مفيش حركات</div>}
         {moves.length > 0 && <button className="btn small ghost" onClick={() => downloadCsv('stock-moves.csv', [['الوقت', 'النوع', 'الصنف', 'الكمية', 'بواسطة', 'ملاحظة'], ...moves.map((m) => [m.at, MOVE_KIND[m.kind] || m.kind, items.find((x) => x.id === m.item_id)?.name, m.delta, m.actor, m.note])])}>تصدير CSV</button>}

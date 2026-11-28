@@ -9,3 +9,7 @@ const r = advanceBalances([{ id: 1, at: '2026-11-05T00:00:00Z', staff_email: 'x'
 assert.equal(r.bal.x, 400); assert.equal(r.month.x, 300);
 assert.equal(expenseTotal([{ amount: 50 }, { amount: 20, voided_at: 'x' }]), 50);
 console.log('ops ok');
+import { codeNames, liveTotal } from './ops';
+assert.deepEqual(codeNames([{ kind: 'expense', name: 'كهرباء', active: true }, { kind: 'expense', name: 'قديم', active: false }, { kind: 'income', name: 'بطولات', active: true }], 'expense'), ['كهرباء']);
+assert.equal(liveTotal([{ amount: 100 }, { amount: 40, voided_at: 'x' }]), 100);
+console.log('codes ok');

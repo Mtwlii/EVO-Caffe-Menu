@@ -14,3 +14,6 @@ t2('presetRange', () => {
   assert.deepEqual(pr(6, new Date(2026, 10, 28)), ['2026-11-22', '2026-11-28']);
   assert.deepEqual(pr(-3, new Date(2026, 10, 28)), ['2025-11-29', '2026-11-28']);
 });
+import { totals as totalsIncome } from './dash';
+const tt = totalsIncome([{ day: 'a', rooms: 100, sales: 0, revenue: 100, expenses: 20, income: 50, cost: 0, profit: 130 }]);
+assert.equal(tt.income, 50); assert.equal(tt.profit, 130);

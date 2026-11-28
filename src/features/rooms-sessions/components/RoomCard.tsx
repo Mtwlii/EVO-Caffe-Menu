@@ -17,7 +17,7 @@ function Adj({ label, kind, val, setKind, setVal, disabled }: { label: string; k
 }
 
 export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, segs, items, rates, reload }: { room: Room; ses?: RoomSession; today?: number; freeRooms?: Room[]; names?: Record<number, string>; segs: Segment[]; items: SessionItem[]; rates: Rates; reload: () => void }) {
-  const { can, typeIds, typeLabel, tierLabel, toast, cfg } = useAdmin();
+  const { role, can, typeIds, typeLabel, tierLabel, toast, cfg } = useAdmin();
   const type = room.room_type || typeIds[0];
   const sSegs = useMemo(() => (ses ? segs.filter((g) => g.session_id === ses.id) : []), [segs, ses]);
   const { items: queued } = useQueue();
@@ -103,12 +103,12 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
         <input type="checkbox" checked={isVip} disabled={busy || !can('vip') || !!ses?.paused_at} aria-label={'VIP ' + room.name}
           onChange={(e) => { const want = e.target.checked; run(() => (ses ? svc.setSessionVip(ses.id, want) : svc.setRoomVip(room.id, want)), (want ? 'VIP شغّال' : 'VIP اتقفل') + (ses ? ' · الإجمالي اتحدّث' : ''), 'فشل تغيير VIP'); }} />VIP
       </label>
-      <div className="r-set adm-only">
+      {(role === 'admin' || can('rooms_edit')) && <div className="r-set">
         <input className="mini-in wide" aria-label="اسم الغرفة" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
         <input className="mini-in" placeholder="الكود" aria-label="كود الغرفة اللي الزبون يكتبه" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value })} />
-        <select className="mini-s" value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value })}>{typeIds.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select>
-        <button className="btn small ghost" disabled={busy} onClick={() => run(() => svc.patchRoom(room.id, { name: edit.name.trim().slice(0, 40) || room.name, code: edit.code.trim().slice(0, 10) || null, room_type: edit.type }), 'الغرفة اتحفظت', 'فشل حفظ الغرفة')}>حفظ</button>
-      </div>
+        {role === 'admin' && <select className="mini-s" value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value })}>{typeIds.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select>}
+        <button className="btn small ghost" disabled={busy} onClick={() => run(() => svc.patchRoom(room.id, { name: edit.name.trim().slice(0, 40) || room.name, code: edit.code.trim().slice(0, 10) || null, ...(role === 'admin' ? { room_type: edit.type } : {}) }), 'الغرفة اتحفظت', 'فشل حفظ الغرفة')}>حفظ</button>
+      </div>}
       <div className="muted small-note">{'السعر دلوقتي' + (isVip ? ' (VIP)' : '') + ': ' + tierLabel(2) + ' ' + (rates[rkey(type, 2, isVip)] || 0) + ' / ' + tierLabel(4) + ' ' + (rates[rkey(type, 4, isVip)] || 0) + ' جنيه في الساعة · كود الطلب: ' + (room.code || '—')}</div>
 
       {ses && totals ? (<>
