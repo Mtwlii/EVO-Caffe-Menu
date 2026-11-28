@@ -19,6 +19,17 @@ const csp = [
 const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // Old static-site URLs (printed QR codes, saved links, open order-tracking tabs) keep working. Query strings are kept.
+  async redirects() {
+    return [
+      { source: '/order.html', destination: '/order', permanent: false },
+      { source: '/index.html', destination: '/', permanent: false },
+      { source: '/admin/index.html', destination: '/admin', permanent: false },
+      { source: '/cover.jpg', destination: '/brands/evo/cover.jpg', permanent: false },
+      { source: '/assets/qr-menu.svg', destination: '/brands/evo/qr-menu.svg', permanent: false },
+      { source: '/assets/evo-logo-bw.svg', destination: '/brands/evo/logo.svg', permanent: false },
+    ];
+  },
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'Content-Security-Policy', value: csp },
