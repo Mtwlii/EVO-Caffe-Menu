@@ -29,3 +29,14 @@ test('receipt-building code uses venue helpers only (TV / currencyV / DV)', () =
   });
   assert.deepEqual(bad, []);
 });
+
+import { EN } from '@/shared/i18n/en';
+import { DATA } from '@/shared/i18n/en/data';
+test('no English text contains Arabic letters (no mixed strings)', () => {
+  const bad = [...Object.entries(EN), ...Object.entries(DATA)].filter(([k, v]) => /[\u0600-\u06FF]/.test(v) && !/^(العربية)$/.test(k)).map(([k]) => k);
+  assert.deepEqual(bad, []);
+});
+test('default footer and subtitle read in the venue language', () => {
+  setVenueLang('en'); assert.equal(DV('شكراً لزيارتكم'), 'Thank you for visiting'); assert.equal(DV('Thank you'), 'Thank you');
+  setVenueLang('ar'); assert.equal(DV('شكراً لزيارتكم'), 'شكراً لزيارتكم');
+});
