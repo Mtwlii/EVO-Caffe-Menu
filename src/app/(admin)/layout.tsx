@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from 'next';
+import { getServerBrand } from '@/shared/lib/serverConfig';
 import '@/shared/styles/tokens.css';
 import '@/shared/styles/live/admin.css';
 import '@/shared/styles/busy.css';
 
-export const metadata: Metadata = { title: 'Admin (Next.js trial copy)', robots: { index: false, follow: false }, icons: { icon: '/favicon.svg' } };
+export async function generateMetadata(): Promise<Metadata> {
+  const b = await getServerBrand();
+  return { title: b.name + ' Admin', robots: { index: false, follow: false }, icons: { icon: '/favicon.svg' } };
+}
 export const viewport: Viewport = { themeColor: '#080c15', width: 'device-width', initialScale: 1 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

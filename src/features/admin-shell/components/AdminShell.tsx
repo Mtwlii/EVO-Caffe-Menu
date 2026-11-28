@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { setCurrency, setLocale } from '@/shared/lib/format';
 import { AccountTab, LoginForm, fetchRole, hasSession, signOut, type Role } from '@/features/auth';
 import { SettingsTab, applyTheme, loadConfig, permOn, mergeConfig, type AppConfig } from '@/features/settings';
 import { RoomsTab } from '@/features/rooms-sessions';
@@ -34,14 +35,16 @@ export function AdminShell() {
   const [role, setRole] = useState<Role | null>(null);
   const [tab, setTab] = useState<TabId>('staff');
   const [rev, setRev] = useState(0);
-  const [cfg, setCfg] = useState<AppConfig>(mergeConfig(null));
+  const [cfg, setCfgRaw] = useState<AppConfig>(mergeConfig(null));
+  /** every config change also sets the shared currency word and display locale, so all screens and receipts follow it at once */
+  const setCfg = useCallback((c: AppConfig) => { setCurrency(c.currency); setLocale(c.locale); if (typeof document !== 'undefined') { document.documentElement.dir = c.dir; document.documentElement.lang = c.locale.split('-')[0]; } setCfgRaw(c); }, []);
 
   const boot = useCallback(async () => {
     if (!hasSession()) return setView('login');
     try {
       const r = await fetchRole(); setCfg(await loadConfig()); setRole(r); setTab(r === 'admin' ? 'staff' : 'rooms'); setView('app');
     } catch (e: any) { if (e?.offline) toast('مفيش اتصال', true); else signOut(); setView('login'); }
-  }, [toast]);
+  }, [toast, setCfg]);
   useEffect(() => { boot(); }, [boot]);
   useEffect(() => { applyTheme(cfg.theme as any, 'admin'); document.title = cfg.brand.name + ' Admin'; }, [cfg]);
   useEffect(() => { document.body.classList.toggle('role-staff', role === 'staff'); document.body.classList.toggle('role-admin', role === 'admin'); }, [role]);
@@ -56,7 +59,7 @@ export function AdminShell() {
   const cur = TABS.find((t) => t.id === tab)!;
   return (
     <BusyProvider tab={tab} enabled={view === 'app'}>
-      <header className="adm-head"><div className="adm-brand"><h1>EVO <small>ADMIN (نسخة تجريبية)</small></h1></div>{view === 'app' && <BusyBadge />}{view === 'app' && <button className="btn ghost" onClick={out}>خروج</button>}</header>
+      <header className="adm-head"><div className="adm-brand"><h1>{cfg.brand.name} <small>ADMIN{process.env.NEXT_PUBLIC_TRIAL === '1' ? ' (نسخة تجريبية)' : ''}</small></h1></div>{view === 'app' && <BusyBadge />}{view === 'app' && <button className="btn ghost" onClick={out}>خروج</button>}</header>
       <main>
         {!isConfigured() && <section className="card"><h2>الإعداد ناقص</h2><p>NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY مش متظبطين (شوف .env.example).</p></section>}
         {isConfigured() && view === 'login' && <LoginForm onDone={boot} />}

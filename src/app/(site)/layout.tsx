@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { getServerBrand } from '@/shared/lib/serverConfig';
 import '@/shared/styles/tokens.css';
 import '@/shared/styles/live/base.css';
 import '@/shared/styles/live/hero.css';
@@ -10,7 +11,10 @@ import '@/shared/styles/live/contact.css';
 import '@/shared/styles/live/cart.css';
 import '@/shared/styles/live/print.css';
 
-export const metadata: Metadata = { title: 'EVO Café — Menu (Next.js trial copy)', description: 'EVO Café — القائمة الكاملة للمشروبات والحلويات', robots: { index: false, follow: false }, icons: { icon: '/favicon.svg' } };
+export async function generateMetadata(): Promise<Metadata> {
+  const b = await getServerBrand();
+  return { title: b.name + ' — Menu', description: b.name + ' — القائمة الكاملة', robots: { index: false, follow: false }, icons: { icon: '/favicon.svg' } };
+}
 export const viewport: Viewport = { themeColor: '#17100b', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

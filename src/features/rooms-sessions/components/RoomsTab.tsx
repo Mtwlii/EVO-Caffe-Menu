@@ -6,6 +6,7 @@ import { useQueue } from '@/features/offline-queue';
 import { addRoom, loadRooms, type RoomsData } from '../services/rooms';
 import { RatesEditor } from './RatesEditor';
 import { RoomCard } from './RoomCard';
+import { locale } from '@/shared/lib/format';
 
 export function RoomsTab() {
   const { toast, typeIds, typeLabel } = useAdmin();
@@ -25,7 +26,7 @@ export function RoomsTab() {
   return (
     <div>
       <p className="muted">ابدأ جلسة لما الزبون يدخل، واقفلها لما يخلص. الحساب بالدقيقة على سعر الساعة.</p>
-      {d.cachedAt && <p className="muted">{'أوفلاين: معروض من آخر نسخة محفوظة (' + new Date(d.cachedAt).toLocaleTimeString('ar-EG') + ')'}</p>}
+      {d.cachedAt && <p className="muted">{'أوفلاين: معروض من آخر نسخة محفوظة (' + new Date(d.cachedAt).toLocaleTimeString(locale()) + ')'}</p>}
       <ShiftBar shift={d.shift} past={d.past} reload={reload} />
       <RatesEditor rates={d.rates} reload={reload} />
       <div className="rep-seg r-types" role="tablist">

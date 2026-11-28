@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
 import { api } from '@/shared/lib/supabase';
+import { currency } from '@/shared/lib/format';
 
 interface OrderRow { id: string; status: string; created_at: string; summary: { type?: string; num?: string | number; who?: string; total?: number; items?: { name: string; qty: number; price: number }[] } | null }
 const STATUS_AR: Record<string, string> = { new: 'جديد', accepted: 'اتقبل', preparing: 'بيتحضّر', ready: 'جاهز' };
@@ -16,7 +17,7 @@ export function OrdersTab() {
   const print = (o: OrderRow) => {
     const sm = o.summary || {};
     setRc({ place: (sm.type || '') + ' رقم ' + (sm.num || ''), customerName: sm.who, meta: [['التاريخ', stamp(new Date(o.created_at))]],
-      lines: (sm.items || []).map((x) => [x.qty + ' × ' + x.name, x.qty * x.price + ' جنيه']), totals: [['الإجمالي', (sm.total || 0) + ' جنيه', 'total']] });
+      lines: (sm.items || []).map((x) => [x.qty + ' × ' + x.name, x.qty * x.price + ' ' + currency()]), totals: [['الإجمالي', (sm.total || 0) + ' ' + currency(), 'total']] });
   };
   return (
     <div>
@@ -24,7 +25,7 @@ export function OrdersTab() {
       {(rows || []).map((o) => { const sm = o.summary || {}; return (
         <div className="room" key={o.id}>
           <div className="r-top"><span className="r-name">{(sm.type || '') + ' ' + (sm.num || '') + (sm.who ? ' · ' + sm.who : '')}</span><span className="r-state busy">{STATUS_AR[o.status] || o.status}</span></div>
-          <div className="muted small-note">{stamp(new Date(o.created_at)) + ' · ' + (sm.total || 0) + ' جنيه'}</div>
+          <div className="muted small-note">{stamp(new Date(o.created_at)) + ' · ' + (sm.total || 0) + ' ' + currency()}</div>
           <button className="btn small ghost" onClick={() => print(o)}>اطبع الإيصال</button>
         </div>); })}
       {rc && <ReceiptModal data={rc} cfg={cfg} onClose={() => setRc(null)} />}

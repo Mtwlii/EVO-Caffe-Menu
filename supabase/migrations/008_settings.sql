@@ -30,7 +30,7 @@ end $$;
 
 insert into public.app_settings (key, value) values ('config', $json$
 {
-  "brand": { "name": "EVO Café", "logo_url": "" },
+  "brand": { "name": "Cafe", "logo_url": "" },
   "theme": { "primary": "#22d3ee", "bg": "#080c15", "surface": "#121a2c", "text": "#eaf0ff" },
   "dir": "rtl",
   "currency": "جنيه",

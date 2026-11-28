@@ -1,22 +1,23 @@
 import type { Cart, OrderInfo } from '../types';
-import { CURRENCY, CONTACT } from '@/shared/lib/config';
+import { currency } from '@/shared/lib/format';
+import { getBrand } from '@/features/brand/lib/brand';
 
 export const total = (c: Cart) => Object.values(c).reduce((a, l) => a + l.qty * l.price, 0);
 export const count = (c: Cart) => Object.values(c).reduce((a, l) => a + l.qty, 0);
 
 export function whatsappText(c: Cart, i: OrderInfo): string {
-  const lines = ['طلب جديد من منيو EVO', `${i.type} رقم: ${i.num.trim()}`];
+  const lines = ['طلب جديد من منيو ' + getBrand().name, `${i.type} رقم: ${i.num.trim()}`];
   if (i.who.trim()) lines.push(`الاسم: ${i.who.trim()}`);
   lines.push('');
   for (const l of Object.values(c)) {
     lines.push(`${l.qty} × ${l.name} (${l.price}) = ${l.qty * l.price}`);
     if (l.note) lines.push(`   ملاحظة: ${l.note}`);
   }
-  lines.push('', `الإجمالي: ${total(c)} ${CURRENCY}`);
+  lines.push('', `الإجمالي: ${total(c)} ${currency()}`);
   if (i.note.trim()) lines.push(`ملاحظات: ${i.note.trim()}`);
   return lines.join('\n');
 }
-export const whatsappUrl = (c: Cart, i: OrderInfo) => `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(whatsappText(c, i))}`;
+export const whatsappUrl = (c: Cart, i: OrderInfo) => `https://wa.me/${getBrand().contact.whatsapp}?text=${encodeURIComponent(whatsappText(c, i))}`;
 
 export async function sendOrder(c: Cart, i: OrderInfo): Promise<{ ok: boolean; tracked: boolean; id: string | null; key: string | null }> {
   const id = crypto.randomUUID();

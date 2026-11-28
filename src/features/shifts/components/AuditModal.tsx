@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { auditText, AUDIT_AR } from '../lib/audit';
 import { loadAudit, type AuditRow } from '../services/shifts';
+import { locale } from '@/shared/lib/format';
 
 export function AuditModal({ onClose }: { onClose: () => void }) {
   const { tierLabel, toast } = useAdmin();
@@ -14,7 +15,7 @@ export function AuditModal({ onClose }: { onClose: () => void }) {
       {rows && !rows.length && <div className="muted">مفيش عمليات متسجلة</div>}
       {(rows || []).map((a, i) => (
         <div className="audit-row" key={i}>
-          <span className="a-t">{new Date(a.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
+          <span className="a-t">{new Date(a.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span>
           <span className="a-r">{(a.room_name || '') + ' · ' + (AUDIT_AR[a.action] || a.action)}</span>
           <span className="a-d">{auditText(a, tierLabel) + (a.actor && a.actor !== 'system' ? ' · ' + a.actor.split('@')[0] : '')}</span>
         </div>))}

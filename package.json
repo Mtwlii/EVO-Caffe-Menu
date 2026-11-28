@@ -10,7 +10,8 @@
     "backup": "node scripts/backup.js",
     "restore-sql": "node scripts/restore-sql.js",
     "test": "npx --yes tsx --test \"src/**/*.test.ts\"",
-    "webhook": "node scripts/set-webhook.mjs"
+    "webhook": "node scripts/set-webhook.mjs",
+    "new-client": "npx --yes tsx scripts/new-client.ts"
   },
   "dependencies": {
     "next": "16.4.6",

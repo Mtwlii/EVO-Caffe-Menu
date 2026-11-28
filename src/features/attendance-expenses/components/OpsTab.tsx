@@ -7,6 +7,7 @@ import { downloadCsv } from '@/shared/lib/csv';
 import { toAscii } from '@/features/menu-editor/lib/prices';
 import { advanceBalances, codeNames, dayKey, expenseTotal, liveTotal, fmtT, hours, localInput, monthRange, summarizeAttendance, who, type Adv, type Att } from '../lib/ops';
 import * as S from '../services/ops';
+import { currency } from '@/shared/lib/format';
 
 const amt = (v: string) => parseInt(toAscii(v).replace(/\D/g, ''), 10);
 type Run = (p: Promise<unknown>, ok: string, then?: () => void) => Promise<void>;
@@ -62,14 +63,14 @@ function Expenses({ admin }: { admin: boolean }) {
   const vd = async (x: S.Expense) => { const r = window.prompt('سبب إلغاء المصروف؟'); if (!r || r.trim().length < 2) return; try { await S.voidExpense(x.id, r.trim()); toast('اتلغى'); load(); } catch (e: any) { toast('فشل: ' + e.message, true); } };
   return (
     <div>
-      <div className="row"><div className="cur">{'مصروف جديد في الوردية ' + (shift.label || '#' + shift.id) + (admin || !cfg.expense_cap ? '' : ' · الحد ' + cfg.expense_cap + ' جنيه للمرة')}</div>
+      <div className="row"><div className="cur">{'مصروف جديد في الوردية ' + (shift.label || '#' + shift.id) + (admin || !cfg.expense_cap ? '' : ' · الحد ' + cfg.expense_cap + ' ' + currency() + ' للمرة')}</div>
         <input className="price-in" inputMode="numeric" placeholder="المبلغ" value={am} onChange={(e) => setAm(e.target.value)} />
         {codeNames(codes, 'expense').length > 0 && <select className="mini-s" aria-label="تصنيف المصروف" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">بدون تصنيف</option>{codeNames(codes, 'expense').map((n) => <option key={n}>{n}</option>)}</select>}
         <input className="m-in" maxLength={120} placeholder="السبب (مثال: ثلج، منظفات)" value={rs} onChange={(e) => setRs(e.target.value)} />
         <button className="btn small" disabled={!can('expense')} onClick={add}>سجّل المصروف</button></div>
-      {rows.map((x) => <div className={'row' + (x.voided_at ? ' oos' : '')} key={x.id}><div className="cur">{fmtT(x.at) + ' · ' + who(x.actor) + (x.category ? ' · [' + x.category + ']' : '') + ' · ' + x.reason + (x.voided_at ? ' · ملغي: ' + x.void_reason : '')}</div><div className="name">{x.amount + ' جنيه'}</div>
+      {rows.map((x) => <div className={'row' + (x.voided_at ? ' oos' : '')} key={x.id}><div className="cur">{fmtT(x.at) + ' · ' + who(x.actor) + (x.category ? ' · [' + x.category + ']' : '') + ' · ' + x.reason + (x.voided_at ? ' · ملغي: ' + x.void_reason : '')}</div><div className="name">{x.amount + ' ' + currency()}</div>
         {admin && !x.voided_at && <button className="btn small ghost danger" onClick={() => vd(x)}>إلغاء</button>}</div>)}
-      <div className="bill-row total"><span>{'إجمالي مصروفات الوردية: ' + expenseTotal(rows) + ' جنيه (بيتخصم من النقدية المتوقعة عند قفل الوردية)'}</span></div>
+      <div className="bill-row total"><span>{'إجمالي مصروفات الوردية: ' + expenseTotal(rows) + ' ' + currency() + ' (بيتخصم من النقدية المتوقعة عند قفل الوردية)'}</span></div>
     </div>
   );
 }
@@ -92,9 +93,9 @@ function Income({ admin }: { admin: boolean }) {
         {codeNames(codes, 'income').length > 0 && <select className="mini-s" aria-label="تصنيف الإيراد" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">بدون تصنيف</option>{codeNames(codes, 'income').map((n) => <option key={n}>{n}</option>)}</select>}
         <input className="m-in" maxLength={120} placeholder="البيان (مثال: بيع دراع، رسوم بطولة)" value={nt} onChange={(e) => setNt(e.target.value)} />
         <button className="btn small" disabled={!can('income')} onClick={add}>سجّل الإيراد</button></div>
-      {rows.map((x) => <div className={'row' + (x.voided_at ? ' oos' : '')} key={x.id}><div className="cur">{fmtT(x.at) + ' · ' + who(x.actor) + (x.category ? ' · [' + x.category + ']' : '') + ' · ' + x.note + (x.voided_at ? ' · ملغي: ' + x.void_reason : '')}</div><div className="name">{x.amount + ' جنيه'}</div>
+      {rows.map((x) => <div className={'row' + (x.voided_at ? ' oos' : '')} key={x.id}><div className="cur">{fmtT(x.at) + ' · ' + who(x.actor) + (x.category ? ' · [' + x.category + ']' : '') + ' · ' + x.note + (x.voided_at ? ' · ملغي: ' + x.void_reason : '')}</div><div className="name">{x.amount + ' ' + currency()}</div>
         {admin && !x.voided_at && <button className="btn small ghost danger" onClick={() => vd(x)}>إلغاء</button>}</div>)}
-      <div className="bill-row total"><span>{'إجمالي الإيرادات التانية في الوردية: ' + liveTotal(rows) + ' جنيه (بتتضاف للنقدية المتوقعة عند قفل الوردية)'}</span></div>
+      <div className="bill-row total"><span>{'إجمالي الإيرادات التانية في الوردية: ' + liveTotal(rows) + ' ' + currency() + ' (بتتضاف للنقدية المتوقعة عند قفل الوردية)'}</span></div>
     </div>
   );
 }
@@ -137,12 +138,12 @@ function Advances({ month, admin, me }: { month: string; admin: boolean; me: str
         <input className="price-in" inputMode="numeric" placeholder="المبلغ" value={am} onChange={(e) => setAm(e.target.value)} /><input className="m-in" maxLength={100} placeholder="ملاحظة" value={nt} onChange={(e) => setNt(e.target.value)} />
         <select className="mini-s" value={kind} onChange={(e) => setKind(e.target.value)}><option value="advance">سلفة</option>{admin && <option value="repay">خصم من المرتب (سداد)</option>}</select>
         <button className="btn small" onClick={give}>سجّل</button></div>}
-      {!admin && <div className="cur">{'رصيد سلفك: ' + (bal[me] || 0) + ' جنيه'}</div>}
+      {!admin && <div className="cur">{'رصيد سلفك: ' + (bal[me] || 0) + ' ' + currency()}</div>}
       {admin && <div className="ops-emp"><div className="name">أرصدة السلف (السلف − المسدد) وصافي حركة الشهر</div>
-        {Object.keys(bal).sort().map((e) => <div className="cur" key={e}>{who(e) + ' · الرصيد ' + bal[e] + ' جنيه · الشهر ' + (mm[e] || 0) + ' جنيه'}</div>)}
+        {Object.keys(bal).sort().map((e) => <div className="cur" key={e}>{who(e) + ' · الرصيد ' + bal[e] + ' ' + currency() + ' · الشهر ' + (mm[e] || 0) + ' ' + currency()}</div>)}
         {!Object.keys(bal).length && <div className="muted">مفيش سلف مسجلة</div>}</div>}
       {admin && Object.keys(bal).length > 0 && <button className="btn small ghost" onClick={() => downloadCsv('advances-' + month + '.csv', [['الموظف', 'رصيد السلف المتبقي', 'صافي الشهر'], ...Object.keys(bal).sort().map((e) => [who(e), bal[e], mm[e] || 0])])}>تصدير CSV</button>}
-      {live.slice(0, 40).map((r) => <div className="row" key={r.id}><div className="cur">{dayKey(r.at) + ' · ' + who(r.staff_email) + ' · ' + (r.kind === 'repay' ? 'سداد ' : 'سلفة ') + r.amount + ' جنيه' + (r.note ? ' · ' + r.note : '') + ' · بواسطة ' + who(r.actor)}</div>
+      {live.slice(0, 40).map((r) => <div className="row" key={r.id}><div className="cur">{dayKey(r.at) + ' · ' + who(r.staff_email) + ' · ' + (r.kind === 'repay' ? 'سداد ' : 'سلفة ') + r.amount + ' ' + currency() + (r.note ? ' · ' + r.note : '') + ' · بواسطة ' + who(r.actor)}</div>
         {admin && <button className="btn small ghost danger" onClick={() => vd(r)}>إلغاء</button>}</div>)}
     </div>
   );

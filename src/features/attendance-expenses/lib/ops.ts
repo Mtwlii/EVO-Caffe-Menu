@@ -1,5 +1,6 @@
+import { locale } from '@/shared/lib/format';
 export const who = (e?: string | null) => String(e || '').replace(/@staff\.evo\.invalid$/, '').replace(/@.*$/, '');
-export const fmtT = (d?: string | null) => (d ? new Date(d).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—');
+export const fmtT = (d?: string | null) => (d ? new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '—');
 const p2 = (n: number) => String(n).padStart(2, '0');
 export const dayKey = (d: string | Date) => { const x = new Date(d); return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate()); };
 /** Value for <input type="datetime-local"> in local time. */

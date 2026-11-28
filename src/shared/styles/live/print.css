@@ -9,5 +9,5 @@
   .menu-body { max-width: none; columns: 2; column-gap: 10mm; }
   .footer { border: none; }
   .qr { width: 28mm; height: 28mm; padding: 0; }
-  .footer::before { content: "EVO Café — Menu"; display: block; font-weight: 900; font-size: 16pt; margin-bottom: 4mm; }
+  .footer::before { content: var(--brand-name, ""); display: block; font-weight: 900; font-size: 16pt; margin-bottom: 4mm; }
 }

@@ -5,6 +5,7 @@ import { ReceiptModal, stamp, type ReceiptData } from '@/features/receipts';
 import { ShiftReportModal, type ShiftReport } from '@/features/shifts';
 import { countBy, pick, saleReceipt, sessionReceipt, type HKind, type HRow } from '../lib/history';
 import { loadHistory, type HistoryData } from '../services/history';
+import { currency } from '@/shared/lib/format';
 
 const ymd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const ago = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
@@ -73,11 +74,11 @@ export function HistoryTab() {
           <div className="row"><Btn on={!dev} label="كل الأجهزة" f={() => { setDev(''); setNo(null); }} />{cfg.room_types.map((t) => <Btn key={t.id} on={dev === t.id} label={t.label} f={() => { setDev(t.id); setNo(null); }} />)}</div>
           <div style={G}>{data.roomList.filter((r) => !dev || (r.room_type || '') === dev).map((r) => <Btn key={r.id} on={no === r.id} label={r.name + (r.active === false ? ' (أرشيف)' : '')} n={countBy(rows, 'room', r.id)} f={() => setNo(r.id)} />)}</div></>)}
         {kind && kind !== 'shift' && !needNo && (<>
-          <div className="name">{'الإيصالات (' + list.length + ') · الإجمالي ' + list.filter((r) => !r.voided).reduce((a, r) => a + r.total, 0) + ' جنيه'}</div>
+          <div className="name">{'الإيصالات (' + list.length + ') · الإجمالي ' + list.filter((r) => !r.voided).reduce((a, r) => a + r.total, 0) + ' ' + currency()}</div>
           {list.map((r) => (
             <div className={'row' + (r.voided ? ' oos' : '')} key={r.key}>
               <div className="cur">{stamp(new Date(r.at)) + ' · ' + r.title + (r.summary ? ' · ' + r.summary : '') + (r.voided ? ' · ملغي' : '')}</div>
-              <div className="name">{r.total + ' جنيه'}</div>
+              <div className="name">{r.total + ' ' + currency()}</div>
               <button className="btn small ghost" onClick={() => setRc(r.receipt)}>إعادة طباعة (نسخة)</button>
             </div>))}
           {!list.length && <div className="muted">مفيش إيصالات هنا في اليوم ده</div>}</>)}

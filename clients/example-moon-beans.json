@@ -1,0 +1,126 @@
+{
+  "name": "Moon Beans Café",
+  "slug": "moon-beans",
+  "adminEmail": "owner@moonbeans.example",
+  "currency": "ريال",
+  "locale": "ar-SA",
+  "dir": "rtl",
+  "tz": "Asia/Riyadh",
+  "dayStartHour": 5,
+  "logoUrl": "",
+  "coverUrl": "",
+  "theme": {
+    "primary": "#a78bfa",
+    "bg": "#120d1f",
+    "surface": "#1c1530",
+    "text": "#f3eeff"
+  },
+  "contact": {
+    "address": "طريق الملك فهد، الرياض",
+    "hours": "مواعيد العمل: من 4 العصر حتى 2 صباحًا",
+    "hoursEn": "Hours: 4 PM to 2 AM",
+    "phone": "966500000000",
+    "whatsapp": "966500000000",
+    "map": "https://maps.example.com/moonbeans",
+    "instagram": "https://www.instagram.com/moonbeans.example",
+    "facebook": "",
+    "tiktok": "",
+    "autoOrder": true,
+    "tagline": "Coffee & Games",
+    "footer": "© Moon Beans Café",
+    "qr": ""
+  },
+  "receipt": {
+    "subtitle": "إيصال",
+    "footer": "شكراً لزيارتكم مون بينز",
+    "extra": "الرقم الضريبي 000000000000000",
+    "width": 80
+  },
+  "roomTypes": [
+    {
+      "id": "ps5",
+      "label": "بلايستيشن 5"
+    },
+    {
+      "id": "pc",
+      "label": "كمبيوتر"
+    }
+  ],
+  "tiers": {
+    "2": "فردي",
+    "4": "زوجي"
+  },
+  "shifts": [
+    "صباحية",
+    "مسائية"
+  ],
+  "rooms": [
+    {
+      "name": "غرفة القمر",
+      "type": "ps5"
+    },
+    {
+      "name": "غرفة النجمة",
+      "type": "ps5",
+      "vip": true
+    },
+    {
+      "name": "ركن الكمبيوتر",
+      "type": "pc"
+    }
+  ],
+  "rates": {
+    "ps5": {
+      "2": 30,
+      "4": 45,
+      "vip2": 45,
+      "vip4": 60
+    },
+    "pc": {
+      "2": 15,
+      "4": 15
+    }
+  },
+  "menu": {
+    "categories": [
+      {
+        "id": "coffee",
+        "ar": "قهوة",
+        "en": "COFFEE"
+      },
+      {
+        "id": "sweets",
+        "ar": "حلويات",
+        "en": "SWEETS"
+      }
+    ],
+    "items": [
+      {
+        "category": "coffee",
+        "name": "قهوة عربية",
+        "prices": [
+          12,
+          18
+        ],
+        "highlight": true
+      },
+      {
+        "category": "coffee",
+        "name": "لاتيه",
+        "desc": "حليب وإسبريسو",
+        "prices": [
+          16
+        ]
+      },
+      {
+        "category": "sweets",
+        "name": "كوكيز",
+        "prices": [
+          9
+        ]
+      }
+    ]
+  },
+  "baseUrl": "https://menu.moonbeans.example",
+  "telegramChatId": ""
+}

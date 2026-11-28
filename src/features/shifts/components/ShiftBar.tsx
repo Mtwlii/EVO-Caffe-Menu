@@ -6,6 +6,7 @@ import { closeShift, openShift, type Shift } from '../services/shifts';
 import { AuditModal } from './AuditModal';
 import { ShiftReportModal } from './ShiftReportModal';
 import type { ShiftReport } from '../lib/report';
+import { currency, locale } from '@/shared/lib/format';
 
 export function ShiftBar({ shift, past, reload }: { shift: Shift | null; past: Shift[]; reload: () => void }) {
   const { can, cfg, toast } = useAdmin();
@@ -20,7 +21,7 @@ export function ShiftBar({ shift, past, reload }: { shift: Shift | null; past: S
   const showRefusal = refused && blocked;
   const open = async () => { setBusy(true); try { await openShift(label.trim()); toast('الوردية اتفتحت'); reload(); } catch (e: any) { toast('فشل فتح الوردية: ' + e.message, true); } setBusy(false); };
   const close = async (carry = false) => { if (!shift) return; setBusy(true); try { if (blocked && !carry) { if (canOfferCarry(bz) && can('carry_over')) setAskCarry(true); else setRefused(true); setBusy(false); return; } setAskCarry(false); const rep = await closeShift(carry); setReport({ title: 'تقفيل الوردية ' + (shift.label || ''), rep, id: shift.id }); reload(); } catch (e: any) { toast('فشل قفل الوردية: ' + (serverBlockMessage(String(e.message)) || e.message), true); reloadBusy(); } setBusy(false); };
-  const hm = (d: string) => new Date(d).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  const hm = (d: string) => new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   return (
     <>
       {shift && askCarry && blocked && canOfferCarry(bz) && (
@@ -47,7 +48,7 @@ export function ShiftBar({ shift, past, reload }: { shift: Shift | null; past: S
       </div>
       {past.filter((s) => s.report).map((s) => (
         <button key={s.id} className="shift-past" onClick={() => setReport({ title: s.label || 'وردية #' + s.id, rep: s.report as ShiftReport, id: s.id })}>
-          {(s.label || 'وردية #' + s.id) + ' · ' + new Date(s.opened_at).toLocaleDateString('ar-EG') + ' · ' + s.report!.sessions + ' جلسة · إجمالي ' + s.report!.total + ' جنيه'}
+          {(s.label || 'وردية #' + s.id) + ' · ' + new Date(s.opened_at).toLocaleDateString(locale()) + ' · ' + s.report!.sessions + ' جلسة · إجمالي ' + s.report!.total + ' ' + currency()}
         </button>))}
       {report && <ShiftReportModal title={report.title} rep={report.rep} shiftId={report.id} onClose={() => setReport(null)} />}
       {audit && <AuditModal onClose={() => setAudit(false)} />}

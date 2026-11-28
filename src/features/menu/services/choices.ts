@@ -1,5 +1,4 @@
 import { api } from '@/shared/lib/supabase';
-import { MENU } from '../data';
 
 export interface Choice { name: string; price: number; category: string; /** DB menu_items.id (absent for the static fallback) so sales price server side and stock decrements */ id?: number; /** 1-based price index when the item has several prices */ size?: number | null }
 interface DbCat { id: string; name_ar: string; sort: number }
@@ -12,10 +11,9 @@ export function toChoices(cats: { id: string; title: string }[], items: DbItem[]
     i.prices.forEach((p, k) => out.push({ name: i.name + (i.prices.length > 1 ? ' (' + (k + 1) + ')' : ''), price: p, category: c.title, id: i.id, size: i.prices.length > 1 ? k + 1 : null }))));
   return out;
 }
-export const staticChoices = (): Choice[] => toChoices(MENU.map((s) => ({ id: s.id, title: s.ar })), MENU.flatMap((s) => s.items.map((i) => ({ name: i.name, prices: i.prices, category_id: s.id }))));
 
 let cache: Choice[] | null = null;
-/** Reads menu_categories + menu_items from the DB (like live); falls back to the static menu when the DB has none or is unreachable. */
+/** Reads menu_categories + menu_items from the DB. An empty or unreachable DB gives an empty list (no built-in menu any more). */
 export async function loadChoices(force = false): Promise<Choice[]> {
   if (cache && !force) return cache;
   try {
@@ -23,5 +21,5 @@ export async function loadChoices(force = false): Promise<Choice[]> {
     const c = toChoices((cats || []).map((x) => ({ id: x.id, title: x.name_ar })), items || []);
     if (c.length) return (cache = c);
   } catch {}
-  return (cache = staticChoices());
+  return [];
 }

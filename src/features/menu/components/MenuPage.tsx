@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { CartSheet, count, total, useCart, type SheetView } from '@/features/cart-orders';
-import { CONTACT, CURRENCY } from '@/shared/lib/config';
-import { MENU } from '../data';
-import { LOGO, STEAM } from '../data/logo';
+import { currency } from '@/shared/lib/format';
+import { useBrand } from '@/features/brand';
+import { STEAM } from '../data/logo';
 import { SPRITE } from '../data/sprite';
 import { matches } from '../lib/normalize';
-import { cachedMenu, fetchLiveMenu, syncTheme } from '../services/liveMenu';
-import type { MenuItem } from '../types';
+import { cachedMenu, fetchLiveMenu } from '../services/liveMenu';
+import type { MenuItem, MenuSection } from '../types';
 
 function ItemRow({ item, api, open, cat }: { item: MenuItem; api: ReturnType<typeof useCart>; open: (i: MenuItem) => void; cat?: string }) {
   const cls = cat ? 'f-card' : 'item';
@@ -39,8 +39,10 @@ function ItemRow({ item, api, open, cat }: { item: MenuItem; api: ReturnType<typ
 
 export function MenuPage() {
   const api = useCart();
-  const [menu, setMenu] = useState(MENU);
-  useEffect(() => { const c = cachedMenu(); if (c) setMenu(c); fetchLiveMenu().then((m) => m && setMenu(m)); syncTheme(); }, []);
+  const brand = useBrand(); const CONTACT = brand.contact;
+  const [menu, setMenu] = useState<MenuSection[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { const c = cachedMenu(); if (c) setMenu(c); fetchLiveMenu().then((m) => { if (m) setMenu(m); setLoaded(true); }); }, []);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const [view, setView] = useState<SheetView>({ v: 'none' });
@@ -89,8 +91,8 @@ export function MenuPage() {
         <div className="hero-content">
           <svg className="steam" viewBox="0 0 120 70" aria-hidden="true" dangerouslySetInnerHTML={{ __html: STEAM }} />
           <div className="hero-badge">القائمة الكاملة</div>
-          <svg className="hero-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531.633 138.746" aria-label="EVO Café" dangerouslySetInnerHTML={{ __html: LOGO }} />
-          <div className="hero-sub">Café &amp; Drinks · 2026</div>
+          {brand.logo_url ? <img className="hero-logo" src={brand.logo_url} alt={brand.name} /> : <div className="hero-logo brand-name" role="img" aria-label={brand.name}>{brand.name}</div>}
+          {CONTACT.tagline && <div className="hero-sub">{CONTACT.tagline}</div>}
           <div className="hero-divider" />
           <div className="hero-tagline">اكتشف التجربة الكاملة</div>
         </div>
@@ -114,7 +116,7 @@ export function MenuPage() {
 
       {tab === 'all' && !searching && featured.length > 0 && (
         <section className="featured">
-          <div className="featured-title">اختيارات ايفو</div><div className="featured-sub">الأصناف المميزة في المنيو</div>
+          <div className="featured-title">{'اختيارات ' + brand.name}</div><div className="featured-sub">الأصناف المميزة في المنيو</div>
           <div className="featured-row">{featured.map(({ cat, item }) => (<ItemRow key={item.name} item={item} api={api} open={open} cat={cat} />))}</div>
         </section>)}
 
@@ -131,11 +133,13 @@ export function MenuPage() {
           </section>))}
       </div>
 
+      {loaded && menu.length === 0 && <div className="menu-empty" role="status">المنيو لسه متضافش. تقدر تضيف الأصناف من لوحة الإدارة (المنيو).</div>}
+
       <footer className="footer">
-        <svg className="footer-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531.633 138.746" aria-label="EVO Café" dangerouslySetInnerHTML={{ __html: LOGO }} />
-        <img className="qr" src="/assets/qr-menu.svg" alt="QR code لفتح المنيو" width={110} height={110} />
-        <div className="footer-sub">Café &amp; Drinks · القائمة الكاملة · 2026</div>
-        <div className="footer-copy">جميع الحقوق محفوظة · © Eng. Metwally Mohamed</div>
+        {brand.logo_url ? <img className="footer-logo" src={brand.logo_url} alt={brand.name} /> : <div className="footer-logo brand-name" role="img" aria-label={brand.name}>{brand.name}</div>}
+        {CONTACT.qr && <img className="qr" src={CONTACT.qr} alt="QR code لفتح المنيو" width={110} height={110} />}
+        {CONTACT.tagline && <div className="footer-sub">{CONTACT.tagline}</div>}
+        <div className="footer-copy">{CONTACT.footer || '© ' + brand.name}</div>
         <div className="contact">
           <div className="c-line">{CONTACT.address}</div><div className="c-line">{CONTACT.hours}</div><div className="c-line c-en" dir="ltr">{CONTACT.hoursEn}</div>
           <div className="c-row">{active.map(chip)}</div>
@@ -144,7 +148,7 @@ export function MenuPage() {
 
       {quick.length > 0 && <div className="quickbar">{quick.map(chip)}</div>}
       <button className={'to-top' + (showTop ? ' show' : '')} aria-label="للأعلى" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><svg className="ico" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6" /></svg></button>
-      {n > 0 && <button className="cart-bar" onClick={() => setView({ v: 'cart' })}><span className="cb-n">{n}</span><span>عرض الطلب</span><span className="cb-t">{total(api.cart)} {CURRENCY}</span></button>}
+      {n > 0 && <button className="cart-bar" onClick={() => setView({ v: 'cart' })}><span className="cb-n">{n}</span><span>عرض الطلب</span><span className="cb-t">{total(api.cart)} {currency()}</span></button>}
       <CartSheet api={api} view={view} setView={setView} toast={setToast} />
       {toastText && <div className="toast">{toastText}</div>}
     </>

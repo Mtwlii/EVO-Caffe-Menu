@@ -11,7 +11,7 @@ alter table public.staff_emails add column if not exists active boolean not null
 alter table public.staff_emails add column if not exists created_at timestamptz not null default now();
 alter table public.staff_emails drop constraint if exists staff_emails_role_chk;
 alter table public.staff_emails add constraint staff_emails_role_chk check (role in ('admin','staff'));
-update public.staff_emails set role = 'admin' where lower(email) = 'metwlii.dev@gmail.com';
+-- M23: the first admin is created with public.bootstrap_admin(email) (migration 036), no email is hard-coded here.
 
 create or replace function public.staff_role() returns text
 language sql stable security definer set search_path = public as $$

@@ -13,7 +13,7 @@
   position: absolute; inset: -6%; z-index: -1;
   background:
     linear-gradient(180deg, rgba(23,16,11,.5) 0%, rgba(23,16,11,.9) 72%, var(--bg) 100%),
-    url('/cover.jpg') center / cover no-repeat;
+    var(--cover-url, none) center / cover no-repeat;
   animation: drift 26s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -45,3 +45,6 @@
 .scroll-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); animation: pulse 2s infinite; }
 @keyframes pulse { 50% { opacity: .3; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .hero-bg, .steam path, .scroll-dot, .hero-content > * { animation: none; } }
+/* no logo image configured: the venue name is the logo */
+.brand-name { font-weight: 900; font-size: clamp(32px, 9vw, 54px); line-height: 1.15; color: var(--brand); letter-spacing: .5px; text-align: center; }
+.footer-logo.brand-name { font-size: 26px; }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAdmin } from '@/features/admin-shell/context';
 import { digits, rkey, type Rates } from '../lib/billing';
 import { saveRates } from '../services/rooms';
+import { currency } from '@/shared/lib/format';
 
 /** Live seed prices: 40 for 2 controllers, 60 for 4. Shown (and saved) when the rate row is missing,
  *  so the inputs are never blank while the room card bills with a number. */
@@ -35,7 +36,7 @@ export function RatesEditor({ rates, reload }: { rates: Rates; reload: () => voi
   return (
     <div className="room rates">
       <div className="r-title">أسعار الساعة</div>
-      <div className="muted small-note">{'الافتراضي: ' + tierLabel(2) + ' ' + DEFAULT_RATE[2] + ' و ' + tierLabel(4) + ' ' + DEFAULT_RATE[4] + ' جنيه/ساعة. عدّل واضغط حفظ.'}</div>
+      <div className="muted small-note">{'الافتراضي: ' + tierLabel(2) + ' ' + DEFAULT_RATE[2] + ' و ' + tierLabel(4) + ' ' + DEFAULT_RATE[4] + ' ' + currency() + '/ساعة. عدّل واضغط حفظ.'}</div>
       {typeIds.flatMap((t) => [2, 4].map((c) => cell(t, c, false)))}
       <div className="r-title r-vip-title">أسعار VIP (غرفة VIP)</div>
       {typeIds.flatMap((t) => [2, 4].map((c) => cell(t, c, true)))}

@@ -6,6 +6,7 @@ import { downloadCsv } from '@/shared/lib/csv';
 import { barPct, monthStart, presetRange, totals, ymd, type Dashboard } from '../lib/dash';
 import { downloadFullBackup } from '@/features/backups';
 import { loadCancelledTabs, loadDashboard, type CancelledTab } from '../services/dashboard';
+import { currency, locale } from '@/shared/lib/format';
 
 const Table = ({ head, rows }: { head: string[]; rows: (string | number)[][] }) => (
   <div className="dash-t"><div className="dash-r dash-h">{head.map((h) => <span key={h}>{h}</span>)}</div>{rows.map((r, i) => <div className="dash-r" key={i}>{r.map((c, j) => <span key={j}>{String(c)}</span>)}</div>)}</div>
@@ -33,7 +34,7 @@ export function ReportsTab() {
       {!d && !err && <div className="muted">بيحمّل...</div>}
       {d && t && <div>
         <div className="dash-cards">{([['الإيراد', t.revenue], ['تكلفة الأصناف', t.cost], ['المصروفات', t.expenses], ['إيرادات تانية', t.income], ['صافي الربح', t.profit], ['هامش الربح', t.margin === null ? '—' : t.margin + '%']] as [string, number | string][]).map((c, i) => (
-          <div className={'dash-card' + (c[0] === 'صافي الربح' ? ' hi' : '')} key={c[0]}><div className="dash-k">{c[0]}</div><div className="dash-v">{typeof c[1] === 'number' ? Math.round(c[1]) + ' جنيه' : c[1]}</div></div>))}</div>
+          <div className={'dash-card' + (c[0] === 'صافي الربح' ? ' hi' : '')} key={c[0]}><div className="dash-k">{c[0]}</div><div className="dash-v">{typeof c[1] === 'number' ? Math.round(c[1]) + ' ' + currency() : c[1]}</div></div>))}</div>
         <div className="muted">{'اليوم التجاري بتوقيت ' + d.tz + ' ويبدأ الساعة ' + d.day_start_hour + ':00. التكلفة بتتحسب من الوصفات أو تكلفة الصنف، والأصناف بدون تكلفة بتتحسب صفر.'}</div>
         <div className="name">يوم بيوم</div>
         <div className="dash-t"><div className="dash-r dash-h">{['اليوم', 'غرف', 'مبيعات', 'مصروفات', 'إيرادات تانية', 'تكلفة', 'ربح'].map((h) => <span key={h}>{h}</span>)}</div>
@@ -45,11 +46,11 @@ export function ReportsTab() {
         <div className="name">أعلى الأصناف مبيعاً</div>
         <Table head={['الصنف', 'العدد', 'الإيراد', 'التكلفة']} rows={(d.top_items || []).map((x) => [x.name, x.qty, x.revenue, Math.round(x.cost)])} />
         <div className="name">أوقات الذروة (الإيراد حسب الساعة)</div>
-        <div className="dash-t">{(d.hours || []).map((x) => <div className="dash-r" key={x.hr}><span>{String(x.hr).padStart(2, '0') + ':00'}</span><span>{x.n + ' عملية'}</span><span>{x.revenue + ' جنيه'}</span><i className="dash-bar" style={{ width: barPct(x.revenue, hm) + '%' }} /></div>)}</div>
+        <div className="dash-t">{(d.hours || []).map((x) => <div className="dash-r" key={x.hr}><span>{String(x.hr).padStart(2, '0') + ':00'}</span><span>{x.n + ' عملية'}</span><span>{x.revenue + ' ' + currency()}</span><i className="dash-bar" style={{ width: barPct(x.revenue, hm) + '%' }} /></div>)}</div>
         <div className="name">حسب الغرفة</div>
         <Table head={['الغرفة', 'جلسات', 'دقائق', 'الإيراد']} rows={(d.rooms || []).map((x) => [x.name, x.sessions, x.minutes, x.amount])} />
         <div className="name">{'ترابيزات اتقفلت من غير دفع (' + cx.length + ')'}</div>
-        {cx.length ? <Table head={['الترابيزة', 'الوقت', 'اتقفلت بواسطة', 'السبب', 'المبلغ']} rows={cx.map((x) => [x.table_no + (x.customer ? ' - ' + x.customer : ''), new Date(x.closed_at).toLocaleString('ar-EG'), who(x.closed_by || ''), x.reason, x.unpaid_total + ' جنيه'])} /> : <div className="muted">مفيش</div>}
+        {cx.length ? <Table head={['الترابيزة', 'الوقت', 'اتقفلت بواسطة', 'السبب', 'المبلغ']} rows={cx.map((x) => [x.table_no + (x.customer ? ' - ' + x.customer : ''), new Date(x.closed_at).toLocaleString(locale()), who(x.closed_by || ''), x.reason, x.unpaid_total + ' ' + currency()])} /> : <div className="muted">مفيش</div>}
         <div className="name">حسب الكاشير</div>
         <Table head={['الكاشير', 'عمليات', 'الإيراد']} rows={(d.cashiers || []).map((x) => [who(x.who), x.n, x.amount])} />
         <button className="btn small ghost" onClick={() => downloadCsv('report-' + d1 + '_' + d2 + '.csv', [['اليوم', 'غرف', 'مبيعات', 'إيراد', 'مصروفات', 'إيرادات تانية', 'تكلفة', 'ربح'], ...(d.days || []).map((x) => [x.day, x.rooms, x.sales, x.revenue, x.expenses, x.income || 0, x.cost, x.profit])])}>تصدير CSV</button>

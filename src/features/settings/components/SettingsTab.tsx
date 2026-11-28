@@ -5,11 +5,15 @@ import { readFileAsDataUrl, toBwLogo } from '../lib/bwLogo';
 import { PERMS, permOn } from '../lib/perms';
 import { mergeConfig, textToShifts, textToTypes, typesToText, type AppConfig } from '../lib/config';
 import { loadConfig, permHistory, saveCashierPerms, saveConfig } from '../services/settings';
+import { safeImg, safeUrl } from '@/features/brand/lib/contact';
+import { DEFAULT_CURRENCY, locale } from '@/shared/lib/format';
 
 type Toast = (t: string, bad?: boolean) => void;
 const CURS = ['جنيه', 'EGP', 'ج.م', 'ريال', 'درهم', 'دينار', 'USD', '$'];
 const TZS = ['Africa/Cairo', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Amman', 'Europe/London', 'UTC'];
 const SUBS = ['إيصال', 'فاتورة', 'حساب', 'Receipt'];
+const LOCALES: [string, string][] = [['ar-EG', 'عربي (مصر) ١٢٣'], ['ar-SA', 'عربي (السعودية)'], ['ar-AE', 'عربي (الإمارات)'], ['ar-MA', 'عربي (المغرب) 123'], ['en-US', 'English (US) 123'], ['en-GB', 'English (UK) 123']];
+const CONTACT_FIELDS: [keyof AppConfig['contact'], string, boolean?][] = [['address', 'العنوان'], ['hours', 'مواعيد العمل (عربي)'], ['hoursEn', 'Working hours (English)', true], ['phone', 'رقم التليفون (أرقام بس)', true], ['whatsapp', 'رقم واتساب للطلبات (بكود الدولة، أرقام بس)', true], ['map', 'رابط الخريطة (https)', true], ['instagram', 'رابط انستجرام (https)', true], ['facebook', 'رابط فيسبوك (https)', true], ['tiktok', 'رابط تيك توك (https)', true], ['tagline', 'سطر تحت اللوجو في الآخر'], ['footer', 'سطر الحقوق (فاضي = © اسم المكان)'], ['qr', 'صورة QR للمنيو (https أو /مسار)', true]];
 const FOOTS = ['شكراً لزيارتكم', 'نورتونا', 'نتمنى نشوفكم قريب', 'Thank you'];
 const TIER_OPTS = ['فردي', 'زوجي', '2 يد', '4 يد', 'عادي', 'VIP'];
 
@@ -22,7 +26,7 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
   const loadHist = () => permHistory().then((rows) => setHist((rows || []).map((r) => {
     const f = r.detail.from || {}, t = r.detail.to || {}; const ch: string[] = [];
     PERMS.forEach(([k, label]) => { const a = permOn(f, k), b = permOn(t, k); if (a !== b) ch.push(label + (b ? ' ✓' : ' ✗')); });
-    return new Date(r.at).toLocaleString('ar-EG') + ' · ' + String(r.actor).split('@')[0] + ' · ' + (ch.join('، ') || 'بدون تغيير');
+    return new Date(r.at).toLocaleString(locale()) + ' · ' + String(r.actor).split('@')[0] + ' · ' + (ch.join('، ') || 'بدون تغيير');
   }))).catch(() => {});
   useEffect(() => { loadConfig().then((c) => { setCfg(c); setTypesTxt(typesToText(c.room_types)); setShiftsTxt(c.shifts.join('\n')); setPerms(c.cashier_perms); }); loadHist(); }, []);
   if (!cfg) return <div className="muted">جاري التحميل...</div>;
@@ -34,7 +38,9 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
     if (!types.length) return toast('لازم نوع غرفة واحد على الأقل (مثال: vip|VIP)', true);
     const logo = cfg.brand.logo_url.trim();
     if (/^https?:/.test(logo) && !/^https:/.test(logo)) return toast('رابط اللوجو لازم https', true);
-    const value = mergeConfig({ ...cfg, brand: { name: cfg.brand.name.trim().slice(0, 40) || 'Cafe', logo_url: logo }, currency: cfg.currency.trim().slice(0, 12) || 'جنيه', tz: cfg.tz.trim() || 'Africa/Cairo',
+    for (const k of ['map', 'instagram', 'facebook', 'tiktok', 'qr'] as const) { const v = String(cfg.contact[k] || '').trim(); if (v && !(k === 'qr' ? safeImg(v) : safeUrl(v))) return toast('الرابط لازم يبدأ بـ https: ' + k, true); }
+    if (cfg.cover_url.trim() && !safeImg(cfg.cover_url)) return toast('صورة الخلفية لازم https أو مسار جوه الموقع', true);
+    const value = mergeConfig({ ...cfg, brand: { name: cfg.brand.name.trim().slice(0, 40) || 'Cafe', logo_url: logo }, currency: cfg.currency.trim().slice(0, 12) || DEFAULT_CURRENCY, tz: cfg.tz.trim() || 'Africa/Cairo',
       day_start_hour: Math.max(0, Math.min(12, Number(cfg.day_start_hour) || 0)), expense_cap: Math.max(0, Math.min(100000, Number(cfg.expense_cap) || 0)),
       tiers: { '2': cfg.tiers['2'].trim().slice(0, 20) || 'فردي', '4': cfg.tiers['4'].trim().slice(0, 20) || 'زوجي' },
       receipt: { ...cfg.receipt, subtitle: cfg.receipt.subtitle.trim(), footer: cfg.receipt.footer.trim(), extra: cfg.receipt.extra.trim(), wa_thanks: String(cfg.receipt.wa_thanks ?? '').trim() }, room_types: types, shifts: textToShifts(shiftsTxt) }); // cashier_perms stay as saved: they change only through the audited set_cashier_perms path
@@ -52,14 +58,19 @@ export function SettingsTab({ toast, onSaved }: { toast: Toast; onSaved?: (c: Ap
     <div className="room set-form">
       <div className="r-title">الهوية والشكل</div>
       <label>اسم المكان <input maxLength={40} value={cfg.brand.name} onChange={(e) => set({ brand: { ...cfg.brand, name: e.target.value } })} /></label>
+      <label>صورة خلفية المنيو (https أو /مسار، اختياري) <input dir="ltr" placeholder="https://..." value={cfg.cover_url} onChange={(e) => set({ cover_url: e.target.value })} /></label>
       <label>رابط اللوجو (https، اختياري) <input dir="ltr" placeholder="https://..." value={cfg.brand.logo_url} onChange={(e) => set({ brand: { ...cfg.brand, logo_url: e.target.value } })} /></label>
       <label>لو اتغيّر VIP أو فردي/زوجي أثناء الجلسة <select className="mini-s" value={cfg.reprice_elapsed ? 'all' : 'from_now'} onChange={(e) => set({ reprice_elapsed: e.target.value === 'all' })}><option value="all">أعيد حساب الجلسة كلها</option><option value="from_now">من الآن بس</option></select></label>
       <label>اتجاه الصفحة <select className="mini-s" value={cfg.dir} onChange={(e) => set({ dir: e.target.value as 'rtl' | 'ltr' })}><option value="rtl">من اليمين لليسار</option><option value="ltr">من اليسار لليمين</option></select></label>
+      <label>لغة الأرقام والتواريخ <select className="mini-s" value={cfg.locale} onChange={(e) => set({ locale: e.target.value })}>{LOCALES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label>العملة <input className="mini-s" list="o-cur" value={cfg.currency} onChange={(e) => set({ currency: e.target.value })} /></label>
       <div className="set-colors">
         <label>اسم الخيار الأول (2 يد) <input className="mini-s" list="o-tier" value={cfg.tiers['2']} onChange={(e) => set({ tiers: { ...cfg.tiers, '2': e.target.value } })} /></label>
         <label>اسم الخيار التاني (4 يد) <input className="mini-s" list="o-tier" value={cfg.tiers['4']} onChange={(e) => set({ tiers: { ...cfg.tiers, '4': e.target.value } })} /></label>
       </div>
+      <div className="r-title">صفحة المنيو والتواصل (بتظهر للزبون)</div>
+      {CONTACT_FIELDS.map(([k, lab, ltr]) => <label key={k}>{lab} <input dir={ltr ? 'ltr' : undefined} maxLength={k === 'address' || k === 'footer' ? 160 : 120} value={String(cfg.contact[k] ?? '')} onChange={(e) => set({ contact: { ...cfg.contact, [k]: e.target.value } })} /></label>)}
+      <label className="chk"><input type="checkbox" checked={cfg.contact.autoOrder} onChange={(e) => set({ contact: { ...cfg.contact, autoOrder: e.target.checked } })} /> الطلب من المنيو يتبعت تلقائي (تليجرام) والواتساب احتياطي</label>
       <div className="r-title">الألوان</div>
       <div className="set-colors">
         {THEME_KEYS.map((k) => { const th = (cfg.theme || {}) as Theme; const lab = { primary: 'اللون الأساسي', accent: 'لون التمييز', bg: 'الخلفية', surface: 'الكروت', text: 'النص' }[k]; return <label key={k}>{lab} <input type="color" value={isHex(th[k]) ? (th[k] as string) : PRESETS[0][k]} onChange={(e) => { const nt = { ...th, ...Object.fromEntries(THEME_KEYS.map((x) => [x, th[x] || PRESETS[0][x]])), [k]: e.target.value }; set({ theme: nt }); applyTheme(nt, 'admin'); }} /></label>; })}

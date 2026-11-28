@@ -1,3 +1,4 @@
+import { currency } from '@/shared/lib/format';
 /** Pure math for a table ticket (one open bill per table, closed into a normal sale). */
 export type DiscKind = '' | 'amount' | 'percent';
 
@@ -17,4 +18,4 @@ export function tabDiscount(total: number, kind: DiscKind, val: number): number 
 
 /** Lines for a receipt, voided ones left out. */
 export const tabReceiptLines = (items: (TabLine & { name: string })[]) =>
-  items.filter((i) => !i.voided_at).map((i) => [i.qty + ' × ' + i.name, i.qty * i.price + ' جنيه'] as [string, string]);
+  items.filter((i) => !i.voided_at).map((i) => [i.qty + ' × ' + i.name, i.qty * i.price + ' ' + currency()] as [string, string]);

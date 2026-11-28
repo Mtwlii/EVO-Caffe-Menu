@@ -8,8 +8,7 @@
 
 create table if not exists public.staff_emails (email text primary key);
 alter table public.staff_emails enable row level security;   -- no policies: unreadable via the API
--- the admin account(s). Add more rows here to add more staff.
-insert into public.staff_emails (email) values ('metwlii.dev@gmail.com') on conflict do nothing;
+-- M23: no admin email is hard-coded any more. After the migrations, run once from the SQL editor:  select public.bootstrap_admin('owner@example.com');  (migration 036).
 
 create or replace function public.is_staff() returns boolean
 language sql stable security definer set search_path = public as $$

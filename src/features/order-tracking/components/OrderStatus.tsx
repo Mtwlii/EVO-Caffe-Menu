@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useBrand } from '@/features/brand';
 import { rpc } from '@/shared/lib/supabase';
 import { STEPS, stepIndex, validLink } from '../lib/steps';
 import '../order.css';
 
 /** Customer order tracking: /order?id=<uuid>&key=<edit key>. Polls the public RPC get_order_status every 15s (anon, no login). */
 export function OrderStatus() {
+  useBrand(); // public currency, locale, direction and theme
   const [status, setStatus] = useState<string | null>(null); const [bad, setBad] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search); const id = q.get('id') || '', key = q.get('key') || '';

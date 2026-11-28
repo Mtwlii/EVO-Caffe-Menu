@@ -27,7 +27,9 @@ Scope: this repo (code + migrations 001-034). What was RUN: the static scans bel
 | S19 | Low | `attach_order_to_*` is not idempotent per order id; only our server holds the secret that can call it | Not fixed |
 | S20 | Low | Receipt reprint permission hides the screen; it is not a data lock (staff can read those tables by design) | Documented since M17 |
 | S21 | Low | `orders` table has no purge job | Roadmap |
-| S22 | Info | Migration 006/007 promote one hard-coded admin email | Documented in the cutover checklist |
+| S22 | Info | Migration 006/007 promoted one hard-coded admin email | Fixed in M23: removed; first admin comes from `bootstrap_admin(email)` (036), EXECUTE revoked from anon and authenticated, so it only runs from the SQL editor. Not run on a DB |
+| S24 | Low | White-label contact links and image URLs come from app_settings and end up in `href`/`src` | Sanitised on read and on save: https only, digits-only phone numbers, same-site paths without `//` or `..`, no data: or javascript: URLs (unit tests run). CSP unchanged |
+| S25 | Info | Staff usernames still map to `@staff.evo.invalid` (internal, non-routable) and some localStorage keys start with `evo-` | Left as is: renaming would lock out existing staff. Not visible to customers |
 | S23 | Info | Login brute force limits come from Supabase Auth, not from this app | Checklist item (keep the default Auth rate limits) |
 
 ## Static scans used (repeatable)

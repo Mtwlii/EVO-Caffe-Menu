@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { currency, fmtTime, isLocale, locale, money, setCurrency, setLocale } from './format';
+assert.equal(currency(), 'جنيه'); assert.equal(locale(), 'ar-EG');
+assert.equal(money(5), '5 جنيه');
+setCurrency('SAR'); assert.equal(money(10), '10 SAR');
+setCurrency('   '); assert.equal(currency(), 'جنيه', 'blank falls back');
+setCurrency(undefined); assert.equal(currency(), 'جنيه');
+setLocale('en-GB'); assert.equal(locale(), 'en-GB'); assert.match(fmtTime('2026-01-01T13:05:00Z', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }), /13:05/);
+setLocale('not a locale'); assert.equal(locale(), 'ar-EG');
+assert.equal(isLocale('<script>'), false); assert.equal(isLocale('ar-SA'), true);
+console.log('format ok');

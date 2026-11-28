@@ -7,6 +7,7 @@ import { useDiningTables } from '@/features/tables';
 import { tabDiscount, tabTotal, type DiscKind } from '../lib/tab';
 import { addTabCharge, addTabItem, cancelTab, closeTab, loadTables, openTab, voidTabItem } from '../services/tabs';
 import type { TabItem, TableTab } from '../types';
+import { currency } from '@/shared/lib/format';
 
 function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTab; items: TabItem[]; reload: () => void; onBill: (r: ReceiptData) => void }) {
   const { toast, can } = useAdmin();
@@ -28,11 +29,11 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
     setBusy(true);
     try {
       const r = await closeTab(tab.id, dk || null, parseInt(dv, 10) || 0, '');
-      const tt: ReceiptData['totals'] = r.discount ? [['المجموع', r.total + r.discount + ' جنيه'], ['الخصم', '− ' + r.discount + ' جنيه']] : [];
-      tt.push(['الإجمالي', r.total + ' جنيه', 'total']);
+      const tt: ReceiptData['totals'] = r.discount ? [['المجموع', r.total + r.discount + ' ' + currency()], ['الخصم', '− ' + r.discount + ' ' + currency()]] : [];
+      tt.push(['الإجمالي', r.total + ' ' + currency(), 'total']);
       onBill({ place: 'ترابيزة ' + tab.table_no, customerName: tab.customer_name || undefined,
         meta: [['من', stamp(new Date(tab.opened_at))], ['إلى', stamp(new Date(r.at))]],
-        lines: items.filter((i) => !i.voided_at).map((i) => [itemLabel(i.qty, i.name), i.qty * i.price + ' جنيه'] as [string, string]),
+        lines: items.filter((i) => !i.voided_at).map((i) => [itemLabel(i.qty, i.name), i.qty * i.price + ' ' + currency()] as [string, string]),
         totals: tt });
       toast('ترابيزة ' + tab.table_no + ' اتقفلت واتسجلت في المبيعات');
       reload();
@@ -51,7 +52,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
           <button className="btn small" disabled={busy || !can('sale')} onClick={open}>افتح ترابيزة</button>
         </div>
       </>) : (<>
-        <div className="r-bill">{'الطلبات: ' + total + ' جنيه' + (disc ? ' − خصم ' + disc + ' = ' + (total - disc) : '') + ' · مفتوحة من ' + stamp(new Date(tab.opened_at))}</div>
+        <div className="r-bill">{'الطلبات: ' + total + ' ' + currency() + (disc ? ' − خصم ' + disc + ' = ' + (total - disc) : '') + ' · مفتوحة من ' + stamp(new Date(tab.opened_at))}</div>
         <div className="r-add">
           <input className="mini-in wide" maxLength={40} placeholder="اسم العميل (اختياري)" value={name} onChange={(e) => setName(e.target.value)} />
           <button className="btn small ghost" disabled={busy || !can('sale')} onClick={open}>حفظ الاسم</button>
@@ -59,7 +60,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
         <div className="r-items">
           {items.map((x) => (
             <div className={'r-item' + (x.voided_at ? ' voided' : '')} key={x.id}>
-              <span>{x.qty + ' × ' + x.name + ' = ' + x.qty * x.price + ' جنيه' + (x.source === 'order' ? ' (من المنيو)' : '') + (x.voided_at ? ' · ملغي: ' + (x.void_reason || '') : '')}</span>
+              <span>{x.qty + ' × ' + x.name + ' = ' + x.qty * x.price + ' ' + currency() + (x.source === 'order' ? ' (من المنيو)' : '') + (x.voided_at ? ' · ملغي: ' + (x.void_reason || '') : '')}</span>
               {!x.voided_at && voidFor !== x.id && <button className="btn small ghost danger" disabled={busy || !can('void')} onClick={() => { setVoidFor(x.id); setWhy(''); }}>إلغاء</button>}
               {voidFor === x.id && (<>
                 <input className="mini-in wide" placeholder="سبب الإلغاء (مطلوب)" maxLength={120} aria-label="سبب الإلغاء" value={why} onChange={(e) => setWhy(e.target.value)} />
@@ -71,7 +72,7 @@ function TableCard({ n, tab, items, reload, onBill }: { n: number; tab?: TableTa
         <div className="r-add">
           <input className="mini-in" inputMode="numeric" placeholder="مبلغ" aria-label="مبلغ إضافي" value={chAmt} onChange={(e) => setChAmt(e.target.value)} />
           <input className="mini-in wide" maxLength={50} placeholder="السبب (مطلوب)" aria-label="سبب المبلغ الإضافي" value={chWhy} onChange={(e) => setChWhy(e.target.value)} />
-          <button className="btn small ghost" disabled={busy || !can('charge')} onClick={() => { const a = parseInt(chAmt, 10) || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => addTabCharge(tab.id, a, w), 'اتضاف ' + a + ' جنيه: ' + w).then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
+          <button className="btn small ghost" disabled={busy || !can('charge')} onClick={() => { const a = parseInt(chAmt, 10) || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => addTabCharge(tab.id, a, w), 'اتضاف ' + a + ' ' + currency() + ': ' + w).then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
         </div>
         <DrinkPicker resetKey={tab.id + ':' + items.length} disabled={busy || !can('add_items')} onPick={(c, q) => run(() => addTabItem(tab.id, c.name, c.price, q), 'اتضاف: ' + c.name)} />
         <div className="r-adj">

@@ -8,10 +8,11 @@ import { digits, fmtDur, needsControllerConfirm, rkey, sessionTotals, type AdjKi
 import { timeBreakdown, timeReceiptLines } from '../lib/receipt';
 import * as svc from '../services/rooms';
 import type { CloseReport, Room, RoomSession } from '../services/rooms';
+import { currency } from '@/shared/lib/format';
 
 function Adj({ label, kind, val, setKind, setVal, disabled }: { label: string; kind: AdjKind; val: string; setKind: (k: AdjKind) => void; setVal: (v: string) => void; disabled?: boolean }) {
   return (<>
-    <select className="mini-s" disabled={disabled} value={kind} onChange={(e) => setKind(e.target.value as AdjKind)}><option value="">{'بدون ' + label}</option><option value="amount">{label + ' جنيه'}</option><option value="percent">{label + ' %'}</option></select>
+    <select className="mini-s" disabled={disabled} value={kind} onChange={(e) => setKind(e.target.value as AdjKind)}><option value="">{'بدون ' + label}</option><option value="amount">{label + ' ' + currency()}</option><option value="percent">{label + ' %'}</option></select>
     <input className="mini-in" disabled={disabled} inputMode="numeric" placeholder="0" aria-label={label} value={val} onChange={(e) => setVal(e.target.value)} />
   </>);
 }
@@ -53,15 +54,15 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
     if (!ses || !totals) return;
     const endAt = Date.now(); const m = Math.round(ms / 60000);
     const lines: ReceiptData['lines'] = timeReceiptLines(timeBreakdown(sSegs, ses.room_type || type, rates, endAt, Math.round(totals.timeCost), m), tierLabel, placeOf);
-    sItems.filter((x) => !x.voided_at).forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' جنيه']));
-    const tt: ReceiptData['totals'] = totals.discount || totals.service ? [['المجموع', Math.round(totals.timeCost) + totals.itemsCost + ' جنيه']] : [];
-    if (totals.discount) tt.push(['خصم على وقت الجهاز', '− ' + totals.discount + ' جنيه']);
-    if (totals.service) tt.push(['الخدمة', '+ ' + totals.service + ' جنيه']);
-    tt.push(['الإجمالي حتى الآن', totals.total + ' جنيه', 'total']);
-    if (deposit) { tt.push(['مدفوع مقدم', '− ' + deposit + ' جنيه']); tt.push(['الباقي', totals.total - deposit + ' جنيه', 'total']); }
+    sItems.filter((x) => !x.voided_at).forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' ' + currency()]));
+    const tt: ReceiptData['totals'] = totals.discount || totals.service ? [['المجموع', Math.round(totals.timeCost) + totals.itemsCost + ' ' + currency()]] : [];
+    if (totals.discount) tt.push(['خصم على وقت الجهاز', '− ' + totals.discount + ' ' + currency()]);
+    if (totals.service) tt.push(['الخدمة', '+ ' + totals.service + ' ' + currency()]);
+    tt.push(['الإجمالي حتى الآن', totals.total + ' ' + currency(), 'total']);
+    if (deposit) { tt.push(['مدفوع مقدم', '− ' + deposit + ' ' + currency()]); tt.push(['الباقي', totals.total - deposit + ' ' + currency(), 'total']); }
     setPreview({ preview: true, place: room.name + ' (' + typeLabel(type) + ')', meta: [['من', stamp(new Date(ses.started_at))], ['لحد دلوقتي', stamp(new Date(endAt))], ...(ses.client_name ? [['العميل', ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [['عدد العملاء', String(ses.clients)] as [string, string]] : [])], lines, totals: tt });
   };
-  const rateNote = (toId: number) => { const to = freeRooms.find((x) => x.id === toId); if (!to || !openSeg) return ''; const tt = to.room_type || typeIds[0]; if (tt === type) return ''; const c = openSeg.controllers, v = !!openSeg.vip; return 'السعر هيتغير: ' + typeLabel(type) + ' ' + (rates[rkey(type, c, v)] || 0) + ' ← ' + typeLabel(tt) + ' ' + (rates[rkey(tt, c, v)] || 0) + ' جنيه/ساعة. الوقت اللي فات يفضل بسعر الغرفة القديمة.'; };
+  const rateNote = (toId: number) => { const to = freeRooms.find((x) => x.id === toId); if (!to || !openSeg) return ''; const tt = to.room_type || typeIds[0]; if (tt === type) return ''; const c = openSeg.controllers, v = !!openSeg.vip; return 'السعر هيتغير: ' + typeLabel(type) + ' ' + (rates[rkey(type, c, v)] || 0) + ' ← ' + typeLabel(tt) + ' ' + (rates[rkey(tt, c, v)] || 0) + ' ' + currency() + '/ساعة. الوقت اللي فات يفضل بسعر الغرفة القديمة.'; };
   const closeNow = async () => {
     if (!ses) return;
     setBusy(true);
@@ -73,12 +74,12 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
       if (isQueued(res)) toast('أوفلاين: الحساب اتحسب على الجهاز وهيتسجّل لما النت يرجع', true);
       const endAt = Date.now();
       const lines: ReceiptData['lines'] = timeReceiptLines(timeBreakdown(rcSegs, ses.room_type || type, rates, endAt, rep.time_amount, rep.minutes), tierLabel, placeOf);
-      rcItems.forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' جنيه']));
-      const tt: ReceiptData['totals'] = rep.discount_amount || rep.service_amount ? [['المجموع', rep.time_amount + rep.items_amount + ' جنيه']] : [];
-      if (rep.discount_amount) tt.push(['خصم على وقت الجهاز', '− ' + rep.discount_amount + ' جنيه']);
-      if (rep.service_amount) tt.push(['الخدمة', '+ ' + rep.service_amount + ' جنيه']);
-      tt.push(['الإجمالي', rep.total + ' جنيه', 'total']);
-      if (rep.deposit) { tt.push(['مدفوع مقدم', '− ' + rep.deposit + ' جنيه']); tt.push(rep.remaining < 0 ? ['مستحق للعميل (استرداد)', Math.abs(rep.remaining) + ' جنيه', 'total'] : ['الباقي', rep.remaining + ' جنيه', 'total']); }
+      rcItems.forEach((x) => lines.push([itemLabel(x.qty, x.name), x.qty * x.price + ' ' + currency()]));
+      const tt: ReceiptData['totals'] = rep.discount_amount || rep.service_amount ? [['المجموع', rep.time_amount + rep.items_amount + ' ' + currency()]] : [];
+      if (rep.discount_amount) tt.push(['خصم على وقت الجهاز', '− ' + rep.discount_amount + ' ' + currency()]);
+      if (rep.service_amount) tt.push(['الخدمة', '+ ' + rep.service_amount + ' ' + currency()]);
+      tt.push(['الإجمالي', rep.total + ' ' + currency(), 'total']);
+      if (rep.deposit) { tt.push(['مدفوع مقدم', '− ' + rep.deposit + ' ' + currency()]); tt.push(rep.remaining < 0 ? ['مستحق للعميل (استرداد)', Math.abs(rep.remaining) + ' ' + currency(), 'total'] : ['الباقي', rep.remaining + ' ' + currency(), 'total']); }
       setBill({ rep, receipt: { place: room.name + ' (' + typeLabel(type) + ')', meta: [['من', stamp(startedAt)], ['إلى', stamp(new Date(endAt))], ...(ses.client_name ? [['العميل', ses.client_name] as [string, string]] : []), ...((ses.clients || 1) > 1 ? [['عدد العملاء', String(ses.clients)] as [string, string]] : []), ...(rcSegs.some((g) => g.vip) ? [['النوع', 'VIP'] as [string, string]] : [])], lines, totals: tt } });
       reload();
     } catch (e: any) { toast('فشل الإنهاء: ' + e.message, true); }
@@ -86,10 +87,10 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
   };
 
   const billLines = (rep: CloseReport) => [
-    ['الوقت (' + rep.minutes + ' دقيقة)', rep.time_amount + ' جنيه'], ['المشروبات والأصناف', rep.items_amount + ' جنيه'],
-    ...(rep.discount_amount ? [['خصم على وقت الجهاز', '− ' + rep.discount_amount + ' جنيه']] : []), ...(rep.service_amount ? [['الخدمة', '+ ' + rep.service_amount + ' جنيه']] : []),
-    ['الإجمالي', rep.total + ' جنيه', 'total'],
-    ...(rep.deposit ? [['مدفوع مقدم', '− ' + rep.deposit + ' جنيه'], rep.remaining < 0 ? ['مستحق للعميل (استرداد)', Math.abs(rep.remaining) + ' جنيه', 'total'] : ['الباقي المطلوب', rep.remaining + ' جنيه', 'total']] : []),
+    ['الوقت (' + rep.minutes + ' دقيقة)', rep.time_amount + ' ' + currency()], ['المشروبات والأصناف', rep.items_amount + ' ' + currency()],
+    ...(rep.discount_amount ? [['خصم على وقت الجهاز', '− ' + rep.discount_amount + ' ' + currency()]] : []), ...(rep.service_amount ? [['الخدمة', '+ ' + rep.service_amount + ' ' + currency()]] : []),
+    ['الإجمالي', rep.total + ' ' + currency(), 'total'],
+    ...(rep.deposit ? [['مدفوع مقدم', '− ' + rep.deposit + ' ' + currency()], rep.remaining < 0 ? ['مستحق للعميل (استرداد)', Math.abs(rep.remaining) + ' ' + currency(), 'total'] : ['الباقي المطلوب', rep.remaining + ' ' + currency(), 'total']] : []),
   ] as [string, string, ('total' | 'sub')?][];
 
   return (
@@ -110,7 +111,7 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
         {role === 'admin' && <select className="mini-s" value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value })}>{typeIds.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select>}
         <button className="btn small ghost" disabled={busy} onClick={() => run(() => svc.patchRoom(room.id, { name: edit.name.trim().slice(0, 40) || room.name, code: edit.code.trim().slice(0, 10) || null, ...(role === 'admin' ? { room_type: edit.type } : {}) }), 'الغرفة اتحفظت', 'فشل حفظ الغرفة')}>حفظ</button>
       </div>}
-      <div className="muted small-note">{'السعر دلوقتي' + (isVip ? ' (VIP)' : '') + ': ' + tierLabel(2) + ' ' + (rates[rkey(type, 2, isVip)] || 0) + ' / ' + tierLabel(4) + ' ' + (rates[rkey(type, 4, isVip)] || 0) + ' جنيه في الساعة · كود الطلب: ' + (room.code || '—')}</div>
+      <div className="muted small-note">{'السعر دلوقتي' + (isVip ? ' (VIP)' : '') + ': ' + tierLabel(2) + ' ' + (rates[rkey(type, 2, isVip)] || 0) + ' / ' + tierLabel(4) + ' ' + (rates[rkey(type, 4, isVip)] || 0) + ' ' + currency() + ' في الساعة · كود الطلب: ' + (room.code || '—')}</div>
 
       {ses && totals ? (<>
         {needsControllerConfirm(ses) && (
@@ -134,20 +135,20 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
           {totals.service ? <div><small>خدمة</small><b>{'+' + totals.service}</b></div> : null}
           <div className="tot"><small>الإجمالي</small><b>{totals.total}</b></div>
         </div>
-        <div className="r-bill muted">{'الوقت: ' + Math.round(totals.timeCost) + ' + الأصناف: ' + totals.itemsCost + (totals.discount ? ' − خصم ' + totals.discount : '') + (totals.service ? ' + خدمة ' + totals.service : '') + ' = ' + totals.total + ' جنيه' + (deposit ? ' · مدفوع مقدم ' + deposit + ' · الباقي ' + Math.max(totals.total - deposit, 0) : '')}</div>
+        <div className="r-bill muted">{'الوقت: ' + Math.round(totals.timeCost) + ' + الأصناف: ' + totals.itemsCost + (totals.discount ? ' − خصم ' + totals.discount : '') + (totals.service ? ' + خدمة ' + totals.service : '') + ' = ' + totals.total + ' ' + currency() + (deposit ? ' · مدفوع مقدم ' + deposit + ' · الباقي ' + Math.max(totals.total - deposit, 0) : '')}</div>
         <button className="btn small ghost" {...gate('tier')} disabled={busy || !can('tier') || !openSeg} onClick={() => { const to = openSeg && openSeg.controllers === 2 ? 4 : 2; run(() => svc.switchControllers(ses.id, to), 'اتحولت لـ ' + tierLabel(to), 'فشل التحويل'); }}>{'حوّل لـ ' + tierLabel(openSeg && openSeg.controllers === 2 ? 4 : 2)}</button>
         <button className="btn small ghost" {...gate('pause')} onClick={() => run(() => svc.pauseResume(ses.id, !!ses.paused_at), ses.paused_at ? 'الجلسة كملت' : 'الجلسة متوقفة، الوقت مش بيتحسب', 'فشل')}>{ses.paused_at ? 'كمّل الجلسة ▶' : 'إيقاف مؤقت ⏸'}</button>
         <div className="r-add">
           <span className="muted">مقدم:</span>
           <input className="mini-in" inputMode="numeric" placeholder="مقدم" aria-label="الدفع المقدم" value={dep} onChange={(e) => setDep(e.target.value)} />
-          <button className="btn small ghost" {...gate('deposit')} onClick={() => { const v = digits(dep)[0] || 0; run(() => svc.setDeposit(ses.id, v), 'المقدم اتحفظ: ' + v + ' جنيه', 'فشل حفظ المقدم'); }}>سجّل المقدم</button>
+          <button className="btn small ghost" {...gate('deposit')} onClick={() => { const v = digits(dep)[0] || 0; run(() => svc.setDeposit(ses.id, v), 'المقدم اتحفظ: ' + v + ' ' + currency(), 'فشل حفظ المقدم'); }}>سجّل المقدم</button>
         </div>
         <button className="btn small ghost" disabled={busy || !can('carry_over') || !!ses.carried_over} title={can('carry_over') ? undefined : 'الأدمن قفل الصلاحية دي'} onClick={() => run(() => svc.carryOver(ses.id), 'الجلسة هتتنقل عند قفل الوردية', 'فشل النقل')}>{ses.carried_over ? 'هينتقل للوردية الجاية ✓' : 'نقل للوردية الجاية'}</button>
 
         <div className="r-items">
           {sItems.map((x) => (
             <div className={'r-item' + (x.voided_at ? ' voided' : '')} key={x.id}>
-              <span>{x.qty + ' × ' + x.name + ' = ' + x.qty * x.price + ' جنيه' + (x.source === 'order' ? ' (من المنيو)' : '') + (x.voided_at ? ' · ملغي: ' + (x.void_reason || '') + (x.voided_by ? ' (بواسطة ' + String(x.voided_by).split('@')[0] + ')' : '') : '')}</span>
+              <span>{x.qty + ' × ' + x.name + ' = ' + x.qty * x.price + ' ' + currency() + (x.source === 'order' ? ' (من المنيو)' : '') + (x.voided_at ? ' · ملغي: ' + (x.void_reason || '') + (x.voided_by ? ' (بواسطة ' + String(x.voided_by).split('@')[0] + ')' : '') : '')}</span>
               {!x.voided_at && voidFor !== x.id && <button className="btn small ghost danger" {...gate('void')} onClick={() => { setVoidFor(x.id); setWhy(''); }}>إلغاء</button>}
               {voidFor === x.id && (<>
                 <input className="mini-in wide" placeholder="سبب الإلغاء (مطلوب)" maxLength={120} aria-label="سبب الإلغاء" value={why} onChange={(e) => setWhy(e.target.value)} />
@@ -159,7 +160,7 @@ export function RoomCard({ room, ses, today = 0, freeRooms = [], names = {}, seg
         <div className="r-add">
           <input className="mini-in" inputMode="numeric" placeholder="مبلغ" aria-label="مبلغ إضافي" value={chAmt} onChange={(e) => setChAmt(e.target.value)} />
           <input className="mini-in wide" maxLength={50} placeholder="السبب (مطلوب)" aria-label="سبب المبلغ الإضافي" value={chWhy} onChange={(e) => setChWhy(e.target.value)} />
-          <button className="btn small ghost" disabled={busy || !can('charge')} onClick={() => { const a = digits(chAmt)[0] || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => svc.addCharge(ses.id, a, w), 'اتضاف ' + a + ' جنيه: ' + w, 'فشل الإضافة').then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
+          <button className="btn small ghost" disabled={busy || !can('charge')} onClick={() => { const a = digits(chAmt)[0] || 0, w = chWhy.trim(); if (a < 1 || a > 2000) return toast('المبلغ من 1 لـ 2000', true); if (w.length < 2) return toast('اكتب السبب', true); run(() => svc.addCharge(ses.id, a, w), 'اتضاف ' + a + ' ' + currency() + ': ' + w, 'فشل الإضافة').then(() => { setChAmt(''); setChWhy(''); }); }}>إضافة مبلغ</button>
         </div>
         <DrinkPicker resetKey={ses.id + ':' + sItems.length} disabled={busy || !can('add_items')} onPick={(c, q) => run(() => svc.addItem(ses.id, c.name, c.price, q), 'اتضاف: ' + c.name, 'فشل الإضافة')} />
 

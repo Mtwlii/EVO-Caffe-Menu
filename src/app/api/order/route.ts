@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cleanOrder, clientKey, createLimiter, MAX_BODY, s } from '@/features/telegram-orders';
+import { DEFAULT_CURRENCY } from '@/shared/lib/format';
 
 // Port of live api/order.js. M7 adds: an order for a table or a room opens it when it is free
 // and lands on its bill automatically (migration 021). Env only, no hard-coded project: if the
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   const SUPA_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
   const rpc = (name: string, body: unknown) => fetch(SUPA_URL + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SUPA_KEY, authorization: 'Bearer ' + SUPA_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-  let brandName = 'المنيو', cur = 'جنيه';
+  let brandName = 'المنيو', cur = DEFAULT_CURRENCY;
   if (SUPA_URL && SUPA_KEY) {
     try {
       const cr = await fetch(SUPA_URL + '/rest/v1/app_settings?key=eq.config&select=value', { headers: { apikey: SUPA_KEY, authorization: 'Bearer ' + SUPA_KEY } });

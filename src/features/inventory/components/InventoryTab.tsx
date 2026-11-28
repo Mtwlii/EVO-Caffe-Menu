@@ -5,6 +5,7 @@ import { BillModal } from '@/features/receipts';
 import { downloadCsv } from '@/shared/lib/csv';
 import { MOVE_KIND, fq, lowItems, num, parseBulk, recipeCost, stockValue, type RecipeLine, type StockItem } from '../lib/stock';
 import { bulkStock, countStock, listStock, loadCosts, loadMenuLite, loadCountRows, loadMoves, loadRecipes, moveStock, saveItem, setMenuCost, setRecipe, type CountRow, type Move } from '../services/stock';
+import { currency, locale } from '@/shared/lib/format';
 
 type Menu = { id: number; name: string; prices: number[] };
 
@@ -92,7 +93,7 @@ function Recipes({ items, menu }: { items: StockItem[]; menu: Menu[] }) {
   return (
     <div>
       {Object.keys(groups).map((k) => { const [mid, s] = k.split('|').map(Number); const m = menu.find((x) => x.id === mid); const g = groups[k]; return (
-        <div className="row" key={k}><div className="cur">{(m ? m.name : '?') + (s ? ' · مقاس ' + s : ' · كل المقاسات') + ' ← ' + g.map((r) => { const it = items.find((i) => i.id === r.item_id); return fq(r.qty) + ' ' + (it ? it.unit + ' ' + it.name : '?'); }).join(' + ') + ' · تكلفة ' + recipeCost(g, items) + ' جنيه'}</div>
+        <div className="row" key={k}><div className="cur">{(m ? m.name : '?') + (s ? ' · مقاس ' + s : ' · كل المقاسات') + ' ← ' + g.map((r) => { const it = items.find((i) => i.id === r.item_id); return fq(r.qty) + ' ' + (it ? it.unit + ' ' + it.name : '?'); }).join(' + ') + ' · تكلفة ' + recipeCost(g, items) + ' ' + currency()}</div>
           <button className="btn small ghost danger" onClick={() => run(setRecipe(mid, s || null, []), 'اتحذفت')}>حذف</button></div>); })}
       {!rs.length && <div className="muted">مفيش وصفات. اربط صنف المنيو بمكوناته من المخزون.</div>}
       {act.length > 0 && menu.length > 0 && <>
@@ -156,15 +157,15 @@ export function InventoryTab() {
         {low.length > 0 && <div className="bill-row total">{'⚠ تحت الحد الأدنى: ' + low.map((i) => i.name + (admin ? ' (' + fq(i.qty) + ' ' + i.unit + ')' : '')).join('، ')}</div>}
         {act.map((i) => <ItemRow key={i.id + ':' + i.qty + i.name} i={i} admin={admin} canEdit={canEdit} reload={reload} />)}
         {!act.length && <div className="muted">مفيش أصناف مخزون لسه</div>}
-        {admin && act.length > 0 && <div className="cur">{'قيمة المخزون بالتكلفة: ' + stockValue(items) + ' جنيه'}</div>}
+        {admin && act.length > 0 && <div className="cur">{'قيمة المخزون بالتكلفة: ' + stockValue(items) + ' ' + currency()}</div>}
         {canEdit && <NewItem reload={reload} admin={admin} />}
         <BulkStock reload={reload} />
         <Count items={act} admin={admin} reload={reload} />
       </div>
       {admin && <div className="ops-sec"><h3>الوصفات والتكلفة (خصم تلقائي عند البيع)</h3><Recipes items={items} menu={menu} /></div>}
       {seeLog && <div className="ops-sec"><h3>سجل الحركات وفروق الجرد</h3>
-        {counts.filter((c) => Number(c.diff) !== 0).slice(0, 20).map((c) => { const i = items.find((x) => x.id === c.item_id); return <div className="cur" key={'c' + c.id}>{new Date(c.at).toLocaleString('ar-EG') + ' · جرد · ' + (i?.name || '?') + ' · المتوقع ' + fq(c.expected) + ' · الفعلي ' + fq(c.actual) + ' · فرق ' + (Number(c.diff) > 0 ? '+' : '') + fq(c.diff)}</div>; })}
-        {moves.map((m) => { const i = items.find((x) => x.id === m.item_id); return <div className="cur" key={m.id}>{new Date(m.at).toLocaleString('ar-EG') + ' · ' + (MOVE_KIND[m.kind] || m.kind) + ' · ' + (i?.name || '?') + ' ' + (Number(m.delta) > 0 ? '+' : '') + fq(m.delta) + ' ' + (i?.unit || '') + (m.note ? ' · ' + m.note : '')}</div>; })}
+        {counts.filter((c) => Number(c.diff) !== 0).slice(0, 20).map((c) => { const i = items.find((x) => x.id === c.item_id); return <div className="cur" key={'c' + c.id}>{new Date(c.at).toLocaleString(locale()) + ' · جرد · ' + (i?.name || '?') + ' · المتوقع ' + fq(c.expected) + ' · الفعلي ' + fq(c.actual) + ' · فرق ' + (Number(c.diff) > 0 ? '+' : '') + fq(c.diff)}</div>; })}
+        {moves.map((m) => { const i = items.find((x) => x.id === m.item_id); return <div className="cur" key={m.id}>{new Date(m.at).toLocaleString(locale()) + ' · ' + (MOVE_KIND[m.kind] || m.kind) + ' · ' + (i?.name || '?') + ' ' + (Number(m.delta) > 0 ? '+' : '') + fq(m.delta) + ' ' + (i?.unit || '') + (m.note ? ' · ' + m.note : '')}</div>; })}
         {!moves.length && <div className="muted">مفيش حركات</div>}
         {moves.length > 0 && <button className="btn small ghost" onClick={() => downloadCsv('stock-moves.csv', [['الوقت', 'النوع', 'الصنف', 'الكمية', 'بواسطة', 'ملاحظة'], ...moves.map((m) => [m.at, MOVE_KIND[m.kind] || m.kind, items.find((x) => x.id === m.item_id)?.name, m.delta, m.actor, m.note])])}>تصدير CSV</button>}
       </div>}

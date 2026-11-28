@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { CURRENCY } from '@/shared/lib/config';
+import { currency } from '@/shared/lib/format';
 import { validatePlace } from '../lib/place';
 import { count, sendOrder, total, whatsappUrl } from '../services/sendOrder';
 import type { useCart } from '../hooks/useCart';
@@ -43,11 +43,11 @@ export function CartSheet({ api, view, setView, toast }: { api: CartApi; view: S
     content = (<>
       <Head title={view.name} onClose={close} />
       {view.desc && <div className="d-desc">{view.desc}</div>}
-      <div className="d-row"><span className="d-lbl">السعر</span><div className="d-price">{price} {CURRENCY}</div></div>
-      {view.prices.length > 1 && <div className="d-prices">{view.prices.map((x) => <button key={x} className={'chip' + (x === price ? ' on' : '')} onClick={() => setP(x)}>{x} {CURRENCY}</button>)}</div>}
+      <div className="d-row"><span className="d-lbl">السعر</span><div className="d-price">{price} {currency()}</div></div>
+      {view.prices.length > 1 && <div className="d-prices">{view.prices.map((x) => <button key={x} className={'chip' + (x === price ? ' on' : '')} onClick={() => setP(x)}>{x} {currency()}</button>)}</div>}
       <div className="d-row"><span className="d-lbl">الكمية</span><Stepper q={q} onMinus={() => q > 1 && setQ(q - 1)} onPlus={() => setQ(q + 1)} /></div>
       <input placeholder="ملاحظة على الصنف (اختياري) مثال: بدون سكر" aria-label="ملاحظة على الصنف" maxLength={80} value={note} onChange={(e) => setDetailNote(e.target.value)} />
-      <button className="send" onClick={() => { add(view.name, price, q, note); close(); toast('تمت إضافة ' + view.name); }}>أضف إلى الطلب · {q * price} {CURRENCY}</button>
+      <button className="send" onClick={() => { add(view.name, price, q, note); close(); toast('تمت إضافة ' + view.name); }}>أضف إلى الطلب · {q * price} {currency()}</button>
     </>);
   } else if (view.v === 'cart') {
     content = (<>
@@ -56,7 +56,7 @@ export function CartSheet({ api, view, setView, toast }: { api: CartApi; view: S
         {Object.entries(cart).map(([k, l]) => (
           <div className="line" key={k}>
             <div className="line-top">
-              <div className="l-info"><div className="l-name">{l.name}</div><div className="l-sub">{l.price} {CURRENCY}</div></div>
+              <div className="l-info"><div className="l-name">{l.name}</div><div className="l-sub">{l.price} {currency()}</div></div>
               <Stepper q={l.qty} onMinus={() => add(l.name, l.price, -1, l.note)} onPlus={() => add(l.name, l.price, 1, l.note)} />
               <div className="l-sum">{l.qty * l.price}</div>
             </div>
@@ -64,7 +64,7 @@ export function CartSheet({ api, view, setView, toast }: { api: CartApi; view: S
           </div>
         ))}
       </div>
-      <div className="sheet-total"><span>الإجمالي</span><span className="t-val">{total(cart)} {CURRENCY}</span></div>
+      <div className="sheet-total"><span>الإجمالي</span><span className="t-val">{total(cart)} {currency()}</span></div>
       <button className="send" onClick={() => setView({ v: 'details' })}>متابعة</button>
       <button className="clear" onClick={() => { clear(); close(); }}>مسح الطلب</button>
     </>);
@@ -78,7 +78,7 @@ export function CartSheet({ api, view, setView, toast }: { api: CartApi; view: S
     };
     content = (<>
       <Head title="بيانات الطلب" onBack={() => setView({ v: 'cart' })} onClose={close} />
-      <div className="sheet-total"><span>{count(cart)} صنف</span><span className="t-val">{total(cart)} {CURRENCY}</span></div>
+      <div className="sheet-total"><span>{count(cart)} صنف</span><span className="t-val">{total(cart)} {currency()}</span></div>
       <div className="place">
         <div className="seg">{(['طاولة', 'غرفة'] as PlaceType[]).map((t) => <button key={t} className={info.type === t ? 'on' : ''} onClick={() => { setInfo({ type: t }); setErr(null); }}>{t}</button>)}</div>
         <input inputMode="numeric" autoComplete="off" placeholder={`رقم ${info.type} (مطلوب)`} aria-label="رقم الطاولة أو الغرفة" value={info.num} onChange={(e) => { setInfo({ num: e.target.value }); setErr(null); }} />
@@ -94,7 +94,7 @@ export function CartSheet({ api, view, setView, toast }: { api: CartApi; view: S
       <Head title="جهزنا طلبك" onClose={close} />
       <div className="done-mark"><svg className="ico" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg></div>
       <div className="done-t">{mode === 'auto' ? 'طلبك وصل للكافيه' : 'مقدرناش نبعت الطلب تلقائي. ابعته من واتساب'}</div>
-      <div className="done-s">{info.type} رقم {info.num.trim()} · {count(cart)} صنف · {total(cart)} {CURRENCY}</div>
+      <div className="done-s">{info.type} رقم {info.num.trim()} · {count(cart)} صنف · {total(cart)} {currency()}</div>
       {mode === 'failed' && <button className="send" onClick={() => window.open(whatsappUrl(cart, info), '_blank', 'noopener')}>ابعت على واتساب</button>}
       {trackUrl && <button className="send" onClick={() => { location.href = trackUrl; }}>تابع حالة طلبك</button>}
       <button className="clear strong" onClick={() => { clear(); setInfo({ note: '' }); close(); }}>{mode === 'failed' ? 'بعتّه، طلب جديد' : 'طلب جديد'}</button>

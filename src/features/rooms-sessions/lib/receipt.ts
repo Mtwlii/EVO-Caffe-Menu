@@ -1,4 +1,5 @@
 import { segRate, type Rates, type Segment } from './billing';
+import { currency } from '@/shared/lib/format';
 
 export interface TimeGroup { room_id: number | null; room_type: string; controllers: number; vip: boolean; minutes: number; rate: number; amount: number }
 export interface TimeBreakdown { groups: TimeGroup[]; minutes: number; amount: number }
@@ -41,8 +42,8 @@ export function timeBreakdown(segs: Segment[], type: string, rates: Rates, until
 /** Receipt rows for the time part: one row per tier (time, rate, amount); with 2+ tiers a total-time row follows. */
 export function timeReceiptLines(b: TimeBreakdown, tier: (c: number) => string, place?: (g: TimeGroup) => string): [string, string][] {
   const moved = !!place && new Set(b.groups.map((g) => g.room_id + '|' + g.room_type)).size > 1; // after a room move: say which room each part was billed in
-  const rows = b.groups.map((g) => [(moved ? place!(g) + ' · ' : '') + tier(g.controllers) + (g.vip ? ' · VIP' : '') + ' · ' + g.minutes + ' د × ' + g.rate + '/ساعة', g.amount + ' جنيه'] as [string, string]);
-  if (b.groups.length > 1) rows.push(['إجمالي الوقت (' + b.minutes + ' دقيقة)', b.amount + ' جنيه']);
-  if (!b.groups.length) rows.push(['الوقت (' + b.minutes + ' دقيقة)', b.amount + ' جنيه']);
+  const rows = b.groups.map((g) => [(moved ? place!(g) + ' · ' : '') + tier(g.controllers) + (g.vip ? ' · VIP' : '') + ' · ' + g.minutes + ' د × ' + g.rate + '/ساعة', g.amount + ' ' + currency()] as [string, string]);
+  if (b.groups.length > 1) rows.push(['إجمالي الوقت (' + b.minutes + ' دقيقة)', b.amount + ' ' + currency()]);
+  if (!b.groups.length) rows.push(['الوقت (' + b.minutes + ' دقيقة)', b.amount + ' ' + currency()]);
   return rows;
 }
