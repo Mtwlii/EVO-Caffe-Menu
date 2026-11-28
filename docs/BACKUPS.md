@@ -26,3 +26,5 @@ Paste `restore.sql` into the SQL editor (or `psql -f restore.sql`). Rehearse fir
 
 ## Moving off Supabase
 The backup JSON is plain table rows. After creating the schema from `supabase/migrations/*.sql` on any Postgres, `restore.sql` loads it. See docs/MIGRATION.md.
+
+Coverage: export_all lists every business table (migration 033). Not exported by design: app_secrets and orders.edit_key. A unit test keeps the list complete.
